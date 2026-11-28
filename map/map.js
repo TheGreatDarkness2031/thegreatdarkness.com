@@ -342,6 +342,16 @@
     }).join("");
     box.innerHTML = '<div class="dh"><i style="background:' + ((SRC[s.src] || {}).color || "#ccc") + '"></i>' + name + " // " + s.list.length + " CONTACT" + (s.list.length > 1 ? "S" : "") + "</div>" + rows +
       (s.list.length > 12 ? '<div class="row dim">+' + (s.list.length - 12) + " MORE</div>" : "");
+    // Open in the corner away from the clicked stack, so the box never covers it
+    // (a fixed top-right box hid the Northeast). Top-left sits under the zoom buttons.
+    var right = true, bottom = false, svg = $("mapSvg"), ctm = svg.getScreenCTM();
+    if (ctm) {
+      var r = svg.getBoundingClientRect(), sx = ctm.a * s.x + ctm.e, sy = ctm.d * s.y + ctm.f;
+      right = sx < r.left + r.width / 2;
+      bottom = sy < r.top + r.height / 2;
+    }
+    box.classList.toggle("at-left", !right);
+    box.classList.toggle("at-bottom", bottom);
     box.hidden = false;
   }
   function escapeHtml(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
