@@ -270,7 +270,7 @@ body { padding: 10px 12px 12px; }
 
   function allRevs() {
     var out = [];
-    DATA.articles.forEach(function (a) { a.revs.forEach(function (r, i) { out.push({ d: r.d, by: r.by, id: r.id, s: r.s, art: a, n: i + 1 }); }); });
+    DATA.articles.concat(DATA.deleted || []).forEach(function (a) { a.revs.forEach(function (r, i) { out.push({ d: r.d, by: r.by, id: r.id, s: r.s, art: a, n: i + 1 }); }); });
     out.sort(function (x, y) { return x.d === y.d ? (x.n > y.n ? -1 : 1) : (x.d > y.d ? -1 : 1); });
     return out;
   }
@@ -315,6 +315,16 @@ body { padding: 10px 12px 12px; }
 
   function article(id, q) {
     var a = BY[id];
+    var gone = (DATA.deleted || []).filter(function (x) { return x.id === id; })[0];
+    if (!a && gone) {
+      pane.appendChild(el("h2", null, gone.title.toUpperCase()));
+      pane.appendChild(el("p", "nopage", "THIS PAGE HAS BEEN DELETED. REASON: " + gone.reason));
+      var hm = el("div", "art-meta");
+      hm.appendChild(link("?a=" + gone.id + "&hist=1", "[ HISTORY ]"));
+      pane.appendChild(hm);
+      if (q.hist) history_(gone);
+      return;
+    }
     if (!a) {
       pane.appendChild(el("h2", null, "NO SUCH PAGE"));
       pane.appendChild(el("p", "nopage", "THERE IS NO PAGE CALLED \"" + String(id).toUpperCase() + "\" IN THIS WIKI."));

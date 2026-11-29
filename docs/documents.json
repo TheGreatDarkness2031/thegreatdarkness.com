@@ -633,7 +633,7 @@
   "name": "NET-002 REV B // WIDE AREA NETWORK (INTER-SITE)",
   "category": "ENGINEERING",
   "file": "/docs/NET-002_B.pdf",
-  "bytes": 129115
+  "bytes": 131843
  },
  "NET-002_C": {
   "name": "NET-002 REV C // WIDE AREA NETWORK (INTER-SITE)",
@@ -771,7 +771,7 @@
   "name": "RCK-01 REV F // RACK ELEVATIONS, ROW A (CENTRAL HOSTS)",
   "category": "ENGINEERING",
   "file": "/docs/RCK-01_F.pdf",
-  "bytes": 145244
+  "bytes": 145824
  },
  "RCK-02_A": {
   "name": "RCK-02 REV A // RACK ELEVATIONS, ROW B (STORAGE AND TAPE)",

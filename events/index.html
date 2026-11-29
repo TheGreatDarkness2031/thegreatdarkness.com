@@ -1127,7 +1127,7 @@
             eventFeedState.view ===
             "current"
           ) {
-            loadEventFeedData_();
+            loadEventFeedData_(true);
           }
 
         },
@@ -1323,18 +1323,40 @@
     }
 
 
-    function loadEventFeedData_() {
+    // quiet = the 30 s background refresh: no RETRIEVING screen, nothing
+    // redrawn unless the answer changed, and the reader keeps their place
+    // (owner, 2026-11-29: the log kept flashing while he read it).
+    var eventFeedBusy = false;
 
-      setEventFeedLoading_(true);
+    function loadEventFeedData_(quiet) {
+
+      if (quiet && eventFeedBusy) {
+        return;
+      }
+
+      eventFeedBusy = true;
+
+      if (!quiet) {
+        setEventFeedLoading_(true);
+      }
 
       google.script.run
         .withSuccessHandler(
           function(data) {
-            renderEventFeedData_(data);
+            eventFeedBusy = false;
+            renderEventFeedData_(data, quiet);
           }
         )
         .withFailureHandler(
           function(error) {
+            eventFeedBusy = false;
+            if (quiet) {
+              eventFeedElements.statusStrip.className =
+                "status-strip bevel-inset error";
+              eventFeedElements.statusStrip.textContent =
+                "FEED: LAST POLL FAILED. SHOWING THE PREVIOUS ANSWER.";
+              return;
+            }
             renderEventFeedError_(error);
           }
         )
@@ -1362,8 +1384,19 @@
     }
 
 
+    var eventFeedSigs = {};
+
+    // True when this part of a quiet refresh is the same as last time.
+    function eventFeedSame_(part, value, quiet) {
+      var sig = JSON.stringify(value);
+      var same = quiet && eventFeedSigs[part] === sig;
+      eventFeedSigs[part] = sig;
+      return same;
+    }
+
     function renderEventFeedData_(
-      data
+      data,
+      quiet
     ) {
 
       if (
@@ -1389,21 +1422,28 @@
 
       updateEventFeedStatusButtons_();
 
-      renderEventFeedSourcePanel_(
-        data.sources || []
-      );
+      if (!eventFeedSame_("sources", data.sources || [], quiet)) {
+        renderEventFeedSourcePanel_(
+          data.sources || []
+        );
+      }
 
       renderEventFeedStatus_(
         data
       );
 
-      renderEventStream_(
-        data.events || []
-      );
+      if (!eventFeedSame_("events", data.events || [], quiet)) {
+        renderEventStreamKeepingPlace_(
+          data.events || [],
+          quiet
+        );
+      }
 
-      renderActiveConditions_(
-        data.activeConditions || {}
-      );
+      if (!eventFeedSame_("conditions", data.activeConditions || {}, quiet)) {
+        renderActiveConditions_(
+          data.activeConditions || {}
+        );
+      }
 
       setEventFeedLoading_(false);
     }
@@ -2061,6 +2101,44 @@
     }
 
 
+    // Redraw the stream but keep open details and the row the reader is on.
+    function renderEventStreamKeepingPlace_(events, quiet) {
+      var box = eventFeedElements.eventStream;
+      if (!quiet) {
+        renderEventStream_(events);
+        return;
+      }
+      var open = {};
+      var anchorId = "";
+      var anchorTop = 0;
+      var view = Math.max(box.getBoundingClientRect().top, 0);
+      Array.prototype.forEach.call(box.querySelectorAll(".event-row"), function(row) {
+        var id = row.getAttribute("data-eid") || "";
+        if (row.querySelector(".event-details.open")) open[id] = true;
+        var r = row.getBoundingClientRect();
+        if (!anchorId && id && r.bottom > view) {
+          anchorId = id;
+          anchorTop = r.top;
+        }
+      });
+      var boxScrolls = box.scrollHeight > box.clientHeight + 1;
+      var atTop = boxScrolls ? box.scrollTop < 4 : window.pageYOffset < 4;
+      renderEventStream_(events);
+      Array.prototype.forEach.call(box.querySelectorAll(".event-row"), function(row) {
+        var id = row.getAttribute("data-eid") || "";
+        var button = row.querySelector(".details-button");
+        if (open[id] && button) button.click();
+        if (id === anchorId && !atTop) {
+          var delta = row.getBoundingClientRect().top - anchorTop;
+          if (box.scrollHeight > box.clientHeight + 1) {
+            box.scrollTop += delta;
+          } else {
+            window.scrollBy(0, delta);
+          }
+        }
+      });
+    }
+
     function renderEventStream_(
       events
     ) {
@@ -2112,6 +2190,8 @@
 
       row.className =
         "event-row";
+
+      row.setAttribute("data-eid", String(event.eventId || ""));
 
       var topline =
         document.createElement(
