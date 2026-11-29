@@ -2574,6 +2574,7 @@
       var codes = passCodes();
       if (!codes) return Promise.resolve();
       return clearanceCall({ action: "drip", codes: codes }).then(function(a) {
+        if (a && a.ok && a.files && typeof a.files === "object") placeServerFiles(a.files);
         if (!a || !a.ok || !Array.isArray(a.lines) || !a.lines.length) return;
         var log = ROOT.children["var"].children.log.children["auth.log.0"];
         if (!log.base) log.base = log.text;
@@ -2582,6 +2583,21 @@
           A01_SINCE = a.lastLogin;
           log.date = new Date(a.lastLogin).toISOString().slice(0, 10);
         }
+      });
+    }
+
+    // Files the server sends to a cleared pass, by full path.
+    function placeServerFiles(files) {
+      Object.keys(files).forEach(function(p) {
+        var parts = String(p).split("/").filter(Boolean), f = files[p] || {};
+        if (!parts.length || parts.length > 8 || parts.some(function(x) { return x === "." || x === ".."; })) return;
+        var node = ROOT;
+        for (var i = 0; i !== parts.length - 1; i++) {
+          if (!node.children[parts[i]]) node.children[parts[i]] = dir({}, { owner: f.owner || "root", date: f.date || "2026-09-25" });
+          node = node.children[parts[i]];
+          if (node.type !== "dir") return;
+        }
+        node.children[parts[parts.length - 1]] = file(String(f.text || ""), { owner: f.owner || "root", date: f.date || "2026-09-25" });
       });
     }
 

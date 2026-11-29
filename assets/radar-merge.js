@@ -172,16 +172,67 @@
     return r && Date.now() - r.at < 180000 ? r.answer : null;
   }
 
+  // A pass holding both full references (terminal badge command) also asks
+  // the clearance server what else the scope should show; usually nothing.
+  var CLEARANCE_URL = "https://lshgovxyhbaznshylzhq.supabase.co/functions/v1/clearance";
+  var SCOPE_EVERY_MS = 30000;
+  var cleared = [];
+  function passCodes() {
+    try {
+      var p = JSON.parse(localStorage.getItem("oerVisitorPass") || "{}");
+      var k = p && p.keys;
+      return k && k["A-01"] && k["A-02"] ? [k["A-01"], k["A-02"]] : null;
+    } catch (e) { return null; }
+  }
+  function withCleared(data, now) {
+    var live = cleared.filter(function(c) { return c && c.expiresAt > now; });
+    if (!data || !Array.isArray(data.contacts) || !live.length) return data;
+    var out = {};
+    Object.keys(data).forEach(function(k) { out[k] = data[k]; });
+    out.contacts = data.contacts.concat(live.map(function(c) {
+      var o = {};
+      Object.keys(c).forEach(function(k) { o[k] = c[k]; });
+      o.remainingSeconds = Math.max(0, Math.round((c.expiresAt - now) / 1000));
+      return o;
+    }));
+    return out;
+  }
+  function askScope() {
+    var codes = passCodes();
+    if (!codes || document.hidden || typeof fetch !== "function") return;
+    fetch(CLEARANCE_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "scope", codes: codes }), cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(a) {
+        var list = a && a.ok && Array.isArray(a.contacts) ? a.contacts.filter(function(c) { return c && isFinite(c.x) && isFinite(c.y) && c.expiresAt > Date.now(); }) : [];
+        var had = cleared.length;
+        cleared = list.slice(0, 4);
+        if ((had || cleared.length) && lastDrawn && typeof window.handleRadarResponse === "function") {
+          try { window.handleRadarResponse(lastDrawn); } catch (e) { /* next poll draws it */ }
+        }
+      })
+      .catch(function() { /* next round asks again */ });
+  }
+  var lastDrawn = null;
+  if (passCodes()) {
+    askScope();
+    setInterval(askScope, SCOPE_EVERY_MS);
+    document.addEventListener("visibilitychange", function() { if (!document.hidden) askScope(); });
+  }
+
   window.oerRadarMerge = function(data) {
+    lastDrawn = data;
+    var out;
     if (whole) {
       lastRaw = data;
       var sb = wholeAnswer();
       if (sb) redrawn = true;
-      return replace(data, sb);
+      out = replace(data, sb);
+    } else {
+      out = on ? merge(data, got, Date.now()) : data;
     }
-    return on ? merge(data, got, Date.now()) : data;
+    return withCleared(out, Date.now());
   };
-  window.oerRadarMergeTest = { merge: merge, toRadar: toRadar, replace: replace, READS: READS };
+  window.oerRadarMergeTest = { merge: merge, toRadar: toRadar, replace: replace, READS: READS, withCleared: function(d, list, now) { var keep = cleared; cleared = list; try { return withCleared(d, now); } finally { cleared = keep; } } };
 
   if (whole) {
     load(WHOLE_READ);
