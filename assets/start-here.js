@@ -52,8 +52,12 @@
     var pass = readPass();
     no.textContent = pad(pass.no);
     issued.textContent = "ISSUED " + facilityTime(pass.at);
-    // References presented at the NEXUS terminal (badge <ref>) clear the pass.
-    var refs = Array.isArray(pass.refs) ? pass.refs : [];
+    // References presented at the NEXUS terminal (badge <ref>) clear the pass;
+    // only full references count (the terminal checks them, keeps them in keys).
+    var keys = pass.keys && typeof pass.keys === "object" ? pass.keys : {};
+    var refs = Object.keys(keys).filter(function (r) {
+      return /^A-0[12](-[2-9A-HJ-NP-Z]{4}){4}$/.test(keys[r]) && keys[r].slice(0, 4) === r;
+    });
     var badge = $("passBadge"), escort = document.querySelector(".pass-escort");
     if (refs.length && badge) badge.lastChild.textContent = " // CLEARED";
     if (refs.length >= 2 && escort) escort.textContent = "ESCORT: NOT REQUIRED.";
