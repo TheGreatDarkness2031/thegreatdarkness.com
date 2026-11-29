@@ -255,6 +255,12 @@
 
     // A private home: its files are encrypted with the owner's password
     // (LOCKED below, written by the build) and filled in at login.
+    // Group staff (level 2, 2026-11-29): readable by contractors only. Its files
+    // are never in the page: the clearance server sends them to members.
+    function staffGroupDir(children, opts) {
+      return dir(children || {}, Object.assign({ owner: "root", group: "staff", date: "2026-09-25" }, opts || {}));
+    }
+
     function lockedHome(name) {
       return dir({}, { owner: name, private: true, date: "1996-04-16" });
     }
@@ -356,6 +362,7 @@
       }),
 
       home: dir({
+        staff: staffGroupDir(),
         guest: dir({
           "README.txt": file([
             "NEXUS DEVELOPMENT HOST - GUEST ACCOUNT",
@@ -609,6 +616,7 @@
             "1998-11-19 13:41Z  FAILED login  user 'hsat0' (unknown)",
             "1998-11-20 09:15Z  logout hsato     tty1"
           ].join("\n"), { date: "1998-11-20" }),
+          "access.log": file("", { date: "2026-09-26" }),
           "auth.log.0": file([
             "1999-01-29 17:41Z  logout mvoss     tty1",
             "1999-03-02 03:12Z  login  mvoss     ttyA01",
@@ -627,6 +635,10 @@
           ].join("\n"), { date: "2026-09-26" })
         })
       }),
+
+      srv: dir({
+        a03: staffGroupDir({}, { date: "1998-12-28" })
+      }, { date: "1998-12-28" }),
 
       usr: dir({
         share: dir({
@@ -661,89 +673,9 @@
             "Not for operational use."
           ].join("\n"), { owner: "wpike", date: "1996-06-03" })
         }, { date: "1996-06-03" }),
-        restricted: dir({
-          "NET-003_A.txt": file([
-            "NET-003  REV A                     2003-03-17",
-            "WIDE AREA LINK, SITE C",
-            "NOT ENTERED IN THE DOCUMENT REGISTER",
-            "",
-            " [SITE A]====(       )====[SITE C]",
-            "             PATH NOT",
-            "              SHOWN",
-            "",
-            "LINK      private fiber. Not a carrier circuit.",
-            "          No circuit ID issued.",
-            "TERMINAL  supplied and installed by Site C.",
-            "          Site A rack space: 2U, row C, sealed.",
-            "ADDRESS   10.3.0.0/16 assigned. Not routed",
-            "          from Site A.",
-            "MONITOR   Site A sees link state only (UP/DOWN).",
-            "          No traffic counters.",
-            "",
-            "DRAWN     ----        CHECKED   ----",
-            "APPROVED  WITHHELD",
-            "DISTRIBUTION  2 COPIES. NOT FOR THE LIBRARY."
-          ].join("\n"), { owner: "root", date: "2003-03-17" }),
-
-          "PWR-003_A.txt": file([
-            "PWR-003  REV A                     2003-03-17",
-            "POWER, SITE C",
-            "NOT ENTERED IN THE DOCUMENT REGISTER",
-            "",
-            "SOURCE      on site. Not utility.",
-            "            Rating withheld.",
-            "STANDBY     none required.",
-            "UPS         none required.",
-            "LOAD        Site A link terminal: 0.4 kW",
-            "            from Site A UPS (PWR-001, PDU-2).",
-            "            All other loads: not shown.",
-            "TEST        no generator test entries for",
-            "            Site C in the Site A log.",
-            "",
-            "DRAWN     ----        CHECKED   ----",
-            "APPROVED  WITHHELD"
-          ].join("\n"), { owner: "root", date: "2003-03-17" }),
-
-          "NET-004_A.txt": file([
-            "NET-004  REV A                     2003-11-10",
-            "WIDE AREA LINK, SITE D",
-            "NOT ENTERED IN THE DOCUMENT REGISTER",
-            "",
-            " [SITE D]-------->-------->[SITE A]",
-            "          ONE WAY. NO RETURN.",
-            "",
-            "LINK      receive only at Site A.",
-            "          Site A cannot transmit to Site D.",
-            "SCHEDULE  set by Site D. Not published.",
-            "RECEIVER  Site A, row C, 1U, sealed.",
-            "          Output to archive only. Not to",
-            "          the watch floor.",
-            "CHECK     none. Received data is stored as",
-            "          received. Do not normalize.",
-            "",
-            "DRAWN     ----        CHECKED   ----",
-            "APPROVED  WITHHELD",
-            "DISTRIBUTION  2 COPIES. NOT FOR THE LIBRARY."
-          ].join("\n"), { owner: "root", date: "2003-11-10" }),
-
-          "PWR-004_A.txt": file([
-            "PWR-004  REV A                     2003-11-10",
-            "POWER, SITE D",
-            "NOT ENTERED IN THE DOCUMENT REGISTER",
-            "",
-            "SOURCE      self-contained.",
-            "            No fuel. No grid connection.",
-            "ATTENDED    no.",
-            "SERVICE     none scheduled.",
-            "DESIGN LIFE not stated.",
-            "LOAD        not shown.",
-            "SITE A      receiver on Site A UPS",
-            "            (PWR-001, PDU-2): 0.1 kW.",
-            "",
-            "DRAWN     ----        CHECKED   ----",
-            "APPROVED  WITHHELD"
-          ].join("\n"), { owner: "root", date: "2003-11-10" })
-        }, { owner: "root", restricted: true, date: "1996-06-10" }),
+        // Site C / D: empty here. The clearance server sends its files after a
+        // valid work-order key (level 2, 2026-11-29); never put them back.
+        restricted: dir({}, { owner: "root", restricted: true, serverLock: true, date: "1996-06-10" }),
         // One file, empty here on purpose (owner, 2026-11-13): its text is
         // only on the server, which hands it out from the unlock moment
         // (getSealedArchive, SealedArchive.js).
@@ -951,6 +883,9 @@
         return "Permission denied (sealed until " + utcStamp(node.unlock) + ")";
       }
       if (node.restricted || (node.private && user !== node.owner)) {
+        return "Permission denied";
+      }
+      if (node.group === "staff" && !staffMember && user !== node.owner) {
         return "Permission denied";
       }
       if (node.password && !unlocked[pathString(parts)]) {
@@ -1177,6 +1112,12 @@
       w: { group: "HIDDEN", usage: "w", summary: "who is logged in", detail: ["Lists open sessions."], run: cmdW },
       users: { group: "HIDDEN", usage: "users", summary: "who is logged in", detail: ["Lists open sessions."], run: function() { print(sessions().map(function(x) { return x.user; }).sort().join(" ")); } },
       fortune: { group: "HIDDEN", usage: "fortune", summary: "a saying", detail: ["Prints a saying."], run: cmdFortune },
+      id: {
+        group: "SYSTEM", usage: "id", summary: "show your user and groups",
+        detail: ["Prints your user id and the groups you belong to."],
+        run: function() { print(idLine()); }
+      },
+      groups: { group: "HIDDEN", usage: "groups", summary: "show your groups", detail: ["Prints your groups."], run: function() { print(userGroups().join(" ")); } },
       whoami: {
         group: "SYSTEM", usage: "whoami", summary: "show your user name",
         detail: ["Prints the name you are logged in as."],
@@ -1648,7 +1589,8 @@
       }
       var locked = isLocked(node, parts);
       var perms = node.type === "dir" ? (locked ? "drwx------" : "drwxr-xr-x") : (locked ? "-r--------" : "-rw-r--r--");
-      var owner = (node.owner || "oer").padEnd(8, " ");
+      if (node.group === "staff") perms = node.type === "dir" ? "drwxr-x---" : "-rw-r-----";
+      var owner = (node.owner || "oer").padEnd(8, " ") + (node.group ? node.group.padEnd(6, " ") : "");
       var size = node.type === "dir" ? 4096 : node.text.length;
       printParts([
         { t: perms + " " + owner + String(size).padStart(5, " ") + " " + (node.date || "1996-05-16") + " " },
@@ -2063,9 +2005,145 @@
           pass.dropped = pass.dropped.filter(function(r) { return pass.refs.indexOf(r) < 0; });
           print("REF " + code.slice(0, 4) + " ACCEPTED.", "hdr");
           showBadge(pass);
+          clearanceCall({ action: "clear", code: code }).then(function() { loadDrip(); });
         });
       }
       showBadge(pass);
+    }
+
+    // ---------- level 2 (2026-11-29): the clearance server ----------
+    // Everything past CLEARED lives on the server (Supabase function
+    // clearance): the auth.log lines released since the first verified
+    // reference, the staff login, the group staff files. A failed call is
+    // silent; nothing here works without the server.
+    var CLEARANCE_URL = "https://lshgovxyhbaznshylzhq.supabase.co/functions/v1/clearance";
+    var staffMember = false;
+
+    function clearanceCall(body) {
+      if (!window.fetch) return Promise.resolve(null);
+      var ctl = window.AbortController ? new AbortController() : null;
+      var t = ctl ? setTimeout(function() { ctl.abort(); }, 8000) : 0;
+      return fetch(CLEARANCE_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: ctl ? ctl.signal : undefined })
+        .then(function(r) { clearTimeout(t); return r.json(); })
+        .catch(function() { return null; });
+    }
+
+    function passCodes() {
+      var pass = readVisitorPass();
+      return pass.keys["A-01"] && pass.keys["A-02"] ? [pass.keys["A-01"], pass.keys["A-02"]] : null;
+    }
+
+    function loadDrip() {
+      var codes = passCodes();
+      if (!codes) return Promise.resolve();
+      return clearanceCall({ action: "drip", codes: codes }).then(function(a) {
+        if (!a || !a.ok || !Array.isArray(a.lines) || !a.lines.length) return;
+        var log = ROOT.children["var"].children.log.children["auth.log.0"];
+        if (!log.base) log.base = log.text;
+        log.text = log.base + "\n" + a.lines.map(function(l) { return String(l).slice(0, 80); }).join("\n");
+        if (a.lastLogin > A01_SINCE) {
+          A01_SINCE = a.lastLogin;
+          log.date = new Date(a.lastLogin).toISOString().slice(0, 10);
+        }
+      });
+    }
+
+    function userGroups() {
+      var g = [user || "guest"];
+      if (staffMember) g.push("staff");
+      return g;
+    }
+
+    function idLine() {
+      var me = user || "guest";
+      var uid = me === "guest" ? 1000 : me === "root" ? 0 : 1001 + Object.keys(ROOT.children.home.children).sort().indexOf(me);
+      return "uid=" + uid + "(" + me + ") gid=" + uid + "(" + me + ") groups=" + uid + "(" + me + ")" + (staffMember ? ",50(staff)" : "");
+    }
+
+    // A contractor (enlisted at /hr/, credential in the pass) is in group
+    // staff; the server sends the group's files, which join the tree.
+    function loadStaffGroup() {
+      var pass = readVisitorPass();
+      var ct = pass.ct;
+      if (!ct || !(ct.no > 0) || !ct.cred) return Promise.resolve();
+      return clearanceCall({ action: "staffgroup", no: ct.no, cred: ct.cred }).then(function(a) {
+        staffMember = !!(a && a.ok && a.member);
+        if (!staffMember || !a.files) return;
+        Object.keys(a.files).forEach(function(p) {
+          var parts = String(p).split("/").filter(Boolean), f = a.files[p] || {};
+          if (!parts.length || parts.length > 8) return;
+          var node = ROOT;
+          parts.slice(0, -1).forEach(function(name) {
+            if (!node.children[name]) node.children[name] = staffGroupDir({}, { owner: f.owner || "root" });
+            node = node.children[name];
+          });
+          if (node.type !== "dir") return;
+          node.children[parts[parts.length - 1]] = file(String(f.text || ""), { owner: f.owner || "root", group: "staff", date: f.date || "2026-09-25" });
+        });
+      });
+    }
+
+    // /archive/restricted (Site C / D) is empty in the page: the server sends
+    // its files for a valid work-order key (parts from 3+ contractors).
+    function openRestricted(word, quiet) {
+      return clearanceCall({ action: "restricted", key: word }).then(function(a) {
+        if (!a || !a.ok || !a.files || typeof a.files !== "object") return false;
+        var node = ROOT.children.archive.children.restricted, children = {};
+        Object.keys(a.files).forEach(function(n) {
+          var v = a.files[n] || {};
+          children[n] = file(String(v.text || ""), { owner: v.owner || "root", date: v.date || "2003-03-17" });
+        });
+        node.children = children;
+        node.restricted = false;
+        var pass = readVisitorPass();
+        delete pass.dropped;
+        pass.rkey = String(word).slice(0, 200);
+        try { localStorage.setItem("oerVisitorPass", JSON.stringify(pass)); } catch (e) {}
+        return true;
+      });
+    }
+
+    // Row A access (written by the badge office): one line per contractor
+    // badge, from the public list; a hidden contractor's line is gone.
+    function loadAccessLog() {
+      if (!window.fetch) return Promise.resolve();
+      return fetch("https://lshgovxyhbaznshylzhq.supabase.co/rest/v1/contractors?select=no,issued_at&order=no", {
+        headers: { apikey: "sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-", Authorization: "Bearer sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-" }, cache: "no-store"
+      }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
+        if (!Array.isArray(rows) || !rows.length) return;
+        var log = ROOT.children["var"].children.log.children["access.log"];
+        log.text = rows.map(function(k) {
+          var t = Date.parse(k.issued_at);
+          return (isFinite(t) ? utcStamp(t).replace(" UTC", "Z") : "") + "  CT-" + ("000" + k.no).slice(-4) + " ENTERED ROW A";
+        }).join("\n");
+        var last = Date.parse(rows[rows.length - 1].issued_at);
+        if (isFinite(last)) log.date = new Date(last).toISOString().slice(0, 10);
+      }).catch(function() {});
+    }
+
+    // Staff login: a name the host doesn't list, from a cleared pass, is
+    // asked of the server (rate limited there). Success opens the files it
+    // sends and leaves a contractor form for the Personnel Office.
+    function staffLogin(name, word) {
+      var codes = passCodes();
+      if (!codes) return Promise.resolve(false);
+      return clearanceCall({ action: "staff", codes: codes, name: name, key: word }).then(function(a) {
+        if (!a || !a.ok || !a.files || typeof a.files !== "object") return false;
+        var children = {};
+        Object.keys(a.files).forEach(function(n) {
+          var v = a.files[n];
+          children[n] = file(typeof v === "string" ? v : String((v && v.text) || ""), { owner: name, date: (v && v.date) || "2026-09-25" });
+        });
+        ROOT.children.home.children[name] = dir(children, { owner: name, private: true, date: "1996-04-16" });
+        ACCOUNTS[name] = { home: "/home/" + name };
+        if (a.token) {
+          var pass = readVisitorPass();
+          delete pass.dropped;
+          pass.ctToken = a.token;
+          try { localStorage.setItem("oerVisitorPass", JSON.stringify(pass)); } catch (e) {}
+        }
+        return true;
+      });
     }
 
     function showBadge(pass) {
@@ -2110,6 +2188,20 @@
       var p = pendingUnlock;
       pendingUnlock = null;
       mode = "cmd";
+      if (p.node.serverLock) {
+        var uFocus = document.activeElement === input;
+        mode = "busy";
+        inputLine.style.display = "none";
+        openRestricted(word).then(function(ok) {
+          inputLine.style.display = "";
+          mode = "cmd";
+          if (ok) print("Access granted: " + p.name);
+          else print("unlock: incorrect password", "err");
+          finish();
+          if (uFocus) input.focus({ preventScroll: true });
+        });
+        return;
+      }
       if (p.node.password && oerTermHash(word) === p.node.password) {
         unlocked[pathString(p.parts)] = true;
         print("Access granted: " + p.name);
@@ -2154,6 +2246,23 @@
     function loginPassword(word) {
       print("Password: ");
       var acct = ACCOUNTS[loginName];
+      if (!acct && word && passCodes()) {
+        var sname = loginName, sFocus = document.activeElement === input;
+        mode = "busy";
+        inputLine.style.display = "none";
+        staffLogin(sname, word).then(function(ok) {
+          inputLine.style.display = "";
+          if (ok) {
+            startSession(sname);
+            if (readVisitorPass().ctToken) print("PERSONNEL: CONTRACTOR FORM CT-1 ON FILE. /hr/?view=contractors", "hdr");
+          } else {
+            loginFailed();
+          }
+          finish();
+          if (sFocus) input.focus({ preventScroll: true });
+        });
+        return;
+      }
       if (acct && acct.locked) {
         var name = loginName;
         var hadFocus = document.activeElement === input;
@@ -2511,6 +2620,16 @@
 
     showLoginScreen();
     roll();
+    // Level 2 (2026-11-29): what the clearance server holds for this pass.
+    loadDrip();
+    loadAccessLog();
+    loadStaffGroup().then(function() {
+      if (staffMember) setInterval(loadStaffGroup, 300000);
+    });
+    (function() {
+      var rk = readVisitorPass().rkey;
+      if (rk) openRestricted(rk, true);
+    })();
 
     // For tests, and for making password hashes in the browser
     // console: oerTerm.hash("word").

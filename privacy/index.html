@@ -85,7 +85,7 @@
 
     <div class="label">[ OER PUBLIC NETWORK ACCESS NODE // GDK-001 ]</div>
     <h1>DATA HANDLING NOTICE</h1>
-    <div class="sub">PUBLIC ACCESS TERMINAL // REVISED 27 NOV 2026</div>
+    <div class="sub">PUBLIC ACCESS TERMINAL // REVISED 29 NOV 2026</div>
 
     <hr>
 
@@ -106,7 +106,14 @@
         category and subject line are shown publicly in the ticket queue; the subject is checked by the same automatic filter as the bulletin.
         The description is never shown publicly: only the site operator sees it, in the stored ticket and a notification email. The operator may
         withhold any subject line. Don't enter your real name, email address, phone number or anything else personal.</li>
-      <li><b>NEXUS terminal:</b> what you type stays in your browser. It isn't sent anywhere.</li>
+      <li><b>NEXUS terminal:</b> what you type stays in your browser, except a few entries that the terminal checks with our server: a
+        clearance reference given to <code>badge</code>, a login or <code>unlock</code> password tried after you are cleared, and the contractor
+        records below. For those we keep the time, whether the check passed and a scrambled form of your network address (so a limit on
+        tries can be applied; the address itself is not kept). Records of tries are deleted after 35 days.</li>
+      <li><b>Contractor badges (Personnel Office, CONTRACTORS):</b> if you complete a contractor form, the handle you enter is saved with the
+        time and a contractor number, and shown publicly in the contractor list, on the badge and in the site's records. The handle is checked by
+        the same automatic filter as the bulletin, and the site operator may hide any entry. Your browser keeps a code that proves the badge is
+        yours; we keep only a scrambled form of it. Don't use your real name or anything else personal.</li>
       <li><b>OER ALERTS (optional):</b> if you subscribe to alerts at /alerts/, your browser gives us a push address for your device (and the keys
         needed to encrypt messages to it). We keep that address with the channels, levels, quiet hours and mute you chose, a count of alerts sent to
         it today, and, for up to 48 hours, alerts held while it was muted or in quiet hours. We don't keep your name, email address or IP address,
@@ -124,7 +131,7 @@
       <li>your DAY / NIGHT display choice on the log viewers;</li>
       <li>your choices in the RSS channel viewer;</li>
       <li>your personal best in some arcade games;</li>
-      <li>your visitor badge number, and the tickets you opened (so your own ticket shows its description to you);</li>
+      <li>your visitor badge number, the references and codes it carries, and the tickets you opened (so your own ticket shows its description to you);</li>
       <li>a short-lived copy of the latest status data, so pages load faster;</li>
       <li>if you use OER ALERTS: the last 200 alerts your device received and your channel choices.</li>
     </ul>

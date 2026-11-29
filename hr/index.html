@@ -121,6 +121,16 @@ dl.fields dd { margin: 0; color: #eee; }
 .badge img { width: 180px; height: 285px; display: block; margin-bottom: 6px; filter: drop-shadow(3px 4px 0 #000); }
 .badge .card-missing { width: 180px; height: 285px; border-radius: 10px; margin-bottom: 6px; font-size: 0.65rem; }
 .badge b { color: #ddd; font-weight: normal; }
+.ct-badge { margin-top: 18px; font-size: 0.68rem; color: var(--muted); letter-spacing: 0.5px; }
+.ct-card { width: 270px; height: 428px; display: block; margin-bottom: 6px; filter: drop-shadow(3px 4px 0 #000); }
+.ct-cap b { color: #ddd; font-weight: normal; }
+.ct-save, .ct-form button { background: none; border: 0; color: var(--green); font: inherit; letter-spacing: 1px; cursor: pointer; padding: 6px 0; }
+.ct-save:disabled, .ct-form button:disabled { color: var(--muted); cursor: default; }
+.ct-form { margin: 0 0 18px; text-align: center; }
+.ct-form label { margin-right: 8px; font-size: 0.72rem; letter-spacing: 1px; }
+.ct-form input { background: #000; color: #ddd; border: 1px solid #444; font: inherit; padding: 3px 6px; width: 14em; text-transform: none; }
+.ct-form .note { margin-top: 8px; }
+.ct-empty { margin-top: 24px; }
 .photos { display: flex; flex-wrap: wrap; gap: 14px; }
 .photos figure { margin: 0; text-align: center; font-size: 0.7rem; color: var(--muted); }
 .photos img { width: 110px; height: 110px; object-fit: cover; border: 1px solid #666; display: block; margin-bottom: 4px; }
@@ -266,6 +276,7 @@ tr[data-id] img[data-full] { cursor: pointer; }
     <a href="?view=board" data-view="board">[ BULLETIN BOARD ]</a>
     <a href="?view=forms" data-view="forms">[ FORMS ]</a>
     <a href="?view=handbook" data-view="handbook">[ HANDBOOK ]</a>
+    <a href="?view=contractors" data-view="contractors">[ CONTRACTORS ]</a>
   </nav>
   <div class="desk"><div class="pane" id="pane" data-xref data-xref-ignore="table.dir, .org, .tree"></div></div>
 </div>
@@ -273,6 +284,7 @@ tr[data-id] img[data-full] { cursor: pointer; }
 <script src="/hr/data.js"></script>
 <script src="/hr/forms/forms.js"></script>
 <script src="/hr/office.js"></script>
+<script src="/hr/contractors.js"></script>
 <script>
 (function () {
   var HR = window.HR || { people: [], badges: [] };
