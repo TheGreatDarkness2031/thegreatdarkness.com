@@ -343,6 +343,20 @@
     box.innerHTML = '<div class="dh"><i style="background:' + ((SRC[s.src] || {}).color || "#ccc") + '"></i>' + name + " // " + s.list.length + " CONTACT" + (s.list.length > 1 ? "S" : "") + "</div>" + rows +
       (s.list.length > 12 ? '<div class="row dim">+' + (s.list.length - 12) + " MORE</div>" : "");
     box.hidden = false;
+    fitDetail(box);
+  }
+  // The box sits top right and takes the room right of Maine's coast, leaving a
+  // small gap, so it never covers the Northeast (at any window size or zoom).
+  var MAINE_EAST = [44.81, -66.95];
+  function fitDetail(box) {
+    box.style.width = "";
+    if (getComputedStyle(box).position !== "absolute") return;   // phones: under the map
+    var svg = $("mapSvg"), ctm = svg.getScreenCTM(), p = project(MAINE_EAST[0], MAINE_EAST[1]);
+    if (!ctm || !p) return;
+    var wrap = box.offsetParent.getBoundingClientRect(), right = wrap.right - 6;
+    var coast = ctm.a * p[0] + ctm.e, width = 340;
+    if (coast > wrap.left && coast < right) width = Math.max(170, Math.min(380, right - coast - 16));
+    box.style.width = Math.round(width) + "px";
   }
   function escapeHtml(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
