@@ -68,6 +68,16 @@
   .detail i, .lg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .detail .row { padding: 2px 0; border-top: 1px solid #0d2a12; overflow-wrap: anywhere; }
   .detail .dim { color: #8a8a8a; }
+  .detail .dh span { flex: 1; }
+  .detail .dx, .detail .back { background: none; border: 0; color: #00ff66; font: inherit; letter-spacing: 1px; padding: 0 2px; cursor: pointer; }
+  .detail .back { display: block; margin-top: 6px; }
+  .detail .dx:hover, .detail .back:hover, .detail .dx:focus-visible, .detail .back:focus-visible { color: #ffffff; }
+  .detail .pick { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #0d2a12; color: inherit; font: inherit; cursor: pointer; }
+  .detail .pick:hover, .detail .pick:focus-visible { background: #08240f; }
+  .detail .ct { color: #ffffff; padding: 2px 0 4px; overflow-wrap: anywhere; }
+  .detail .kv { display: grid; grid-template-columns: 7.2em 1fr; gap: 6px; padding: 2px 0; border-top: 1px solid #0d2a12; }
+  .detail .kv span { color: #8a8a8a; letter-spacing: 1px; }
+  .detail .kv b { font-weight: normal; color: #e8ffe8; overflow-wrap: anywhere; }
   .bot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 0.7rem; letter-spacing: 1px; }
   .legend { display: flex; flex-wrap: wrap; gap: 2px 4px; }
   .lg { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid transparent; color: #cceedd; font: inherit; letter-spacing: 1px; padding: 1px 5px; cursor: pointer; }

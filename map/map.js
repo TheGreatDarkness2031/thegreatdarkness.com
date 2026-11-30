@@ -73,8 +73,8 @@
       if (!xy) { unplaced++; return; }
       var key = c.src + "|" + c.ck, r = rank(c.st), day = dayOf ? dayOf(c.at) : 0;
       var m = marks[key];
-      if (!m) { marks[key] = m = { src: c.src, ck: c.ck, r: r, x: xy[0], y: xy[1], label: c.label, at: c.at, day: day, items: 0 }; placed++; }
-      if (r > m.r) { m.r = r; m.label = c.label || m.label; }
+      if (!m) { marks[key] = m = { src: c.src, ck: c.ck, r: r, x: xy[0], y: xy[1], label: c.label, at: c.at, id: c.id, day: day, items: 0 }; placed++; }
+      if (r > m.r) { m.r = r; m.label = c.label || m.label; m.id = c.id || m.id; m.at = c.at || m.at; }
       if (day > m.day) m.day = day;
       m.items++;
     });
@@ -136,7 +136,7 @@
   var SRC = {};
   ((window.OER_SOURCE_REGISTER && window.OER_SOURCE_REGISTER.lights) || []).forEach(function (s, i) { SRC[s.id] = { label: s.label, color: s.color, order: i }; });
   var NS = "http://www.w3.org/2000/svg";
-  var state = { range: "day", day: null, data: null, playing: null, upto: null, hidden: {}, view: { x: 0, y: 0, w: W, h: H } };
+  var state = { range: "day", day: null, data: null, playing: null, upto: null, hidden: {}, pinned: null, view: { x: 0, y: 0, w: W, h: H } };
 
   function el(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -228,7 +228,8 @@
       if (s.list.length > 1) { var t = el("text", { x: (s.x + rad + 2 / z).toFixed(2), y: (s.y - rad).toFixed(2), "class": "n", "font-size": (10 / z).toFixed(2) }, b); t.textContent = s.list.length; }
       var show = function () { showStack(s); };
       b.addEventListener("mouseenter", function () { if (!drag) show(); }); b.addEventListener("focus", show);
-      b.addEventListener("click", function () { if (!moved) show(); });
+      b.addEventListener("click", function () { if (!moved) showStack(s, true); });
+      b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showStack(s, true); } });
     });
 
     // legend (click a source to hide / show it)
@@ -335,15 +336,100 @@
     setView(state.view);
   }
 
-  function showStack(s) {
-    var box = $("detail"), name = (SRC[s.src] || {}).label || s.src;
-    var rows = s.list.slice(0, 12).map(function (m) {
-      return '<div class="row"><span class="lv' + m.r + '">' + LEVELS[m.r] + "</span> " + escapeHtml(m.label || m.ck) + "</div>";
+  // ---------- detail box: hover = the spot's list; click = pinned (owner,
+  // 2026-11-29: contact cards like the Radar's). A list row or a single
+  // contact opens its card, read from the Event Log entry when clicked.
+  var EV = "https://lshgovxyhbaznshylzhq.supabase.co/rest/v1/events";
+  var cards = {};                                   // event id -> entry (or "FAILED")
+  var CLOSE = '<button type="button" class="dx" data-close aria-label="Close">[ X ]</button>';
+  function stackHead(s) {
+    var name = (SRC[s.src] || {}).label || s.src;
+    return '<div class="dh"><i style="background:' + ((SRC[s.src] || {}).color || "#ccc") + '"></i><span>' + name + " // " + s.list.length + " CONTACT" + (s.list.length > 1 ? "S" : "") + "</span>" + (state.pinned ? CLOSE : "") + "</div>";
+  }
+  function showStack(s, pin) {
+    if (state.pinned && !pin) return;               // a pinned box stays until closed or another click
+    if (pin) state.pinned = s;
+    if (pin && s.list.length === 1) { showCard(s, s.list[0]); return; }
+    var box = $("detail");
+    var rows = s.list.slice(0, 12).map(function (m, i) {
+      var line = '<span class="lv' + m.r + '">' + LEVELS[m.r] + "</span> " + escapeHtml(m.label || m.ck);
+      return state.pinned && m.id ? '<button type="button" class="row pick" data-i="' + i + '">' + line + "</button>" : '<div class="row">' + line + "</div>";
     }).join("");
-    box.innerHTML = '<div class="dh"><i style="background:' + ((SRC[s.src] || {}).color || "#ccc") + '"></i>' + name + " // " + s.list.length + " CONTACT" + (s.list.length > 1 ? "S" : "") + "</div>" + rows +
-      (s.list.length > 12 ? '<div class="row dim">+' + (s.list.length - 12) + " MORE</div>" : "");
+    box.innerHTML = stackHead(s) + rows +
+      (s.list.length > 12 ? '<div class="row dim">+' + (s.list.length - 12) + " MORE</div>" : "") +
+      (state.pinned ? "" : '<div class="row dim">CLICK FOR CONTACT DETAILS</div>');
+    [].forEach.call(box.querySelectorAll("[data-i]"), function (b) { b.onclick = function () { showCard(s, s.list[+b.getAttribute("data-i")]); }; });
+    wireClose(box);
     box.hidden = false;
     fitDetail(box);
+  }
+  function showCard(s, m) {
+    var box = $("detail"), col = (SRC[m.src] || {}).color || "#ccc";
+    var back = s.list.length > 1 ? '<button type="button" class="back" data-back>[ &lt; ALL ' + s.list.length + " CONTACTS ]</button>" : "";
+    var head = '<div class="dh"><i style="background:' + col + '"></i><span>' + ((SRC[m.src] || {}).label || m.src) + "</span>" + CLOSE + "</div>" +
+      '<div class="ct"><span class="lv' + m.r + '">' + LEVELS[m.r] + "</span> " + escapeHtml(m.label || m.ck) + "</div>";
+    var paint = function (entry) {
+      if (state.pinned !== s) return;               // the reader moved on
+      var body = entry === "FAILED" ? '<div class="row dim">DETAILS UNAVAILABLE // EVENT LOG UNREACHABLE</div>'
+        : entry ? cardRows(entry).map(function (r) { return '<div class="kv"><span>' + escapeHtml(r[0]) + "</span><b>" + escapeHtml(r[1]) + "</b></div>"; }).join("")
+        : '<div class="row dim">RETRIEVING CONTACT RECORD...</div>';
+      box.innerHTML = head + body + back;
+      var b = box.querySelector("[data-back]");
+      if (b) b.onclick = function () { showStack(s, true); };
+      wireClose(box);
+      box.hidden = false;
+      fitDetail(box);
+    };
+    if (!m.id) { paint("FAILED"); return; }
+    if (cards[m.id]) { paint(cards[m.id]); return; }
+    paint(null);
+    fetch(EV + "?select=event_id,logged_at,status,summary,details,source_event_at&event_id=eq." + encodeURIComponent(m.id), { headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY } })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (rows) { cards[m.id] = rows && rows[0] ? rows[0] : "FAILED"; paint(cards[m.id]); })
+      .catch(function () { paint("FAILED"); });
+  }
+  function wireClose(box) {
+    var x = box.querySelector("[data-close]");
+    if (x) x.onclick = closeDetail;
+  }
+  function closeDetail() { state.pinned = null; $("detail").hidden = true; }
+
+  // The card's rows: the monitor's own display rows when the entry has them,
+  // else the fields of its summary line (older entries), then the times + id.
+  function cardRows(e) {
+    var d = {};
+    try { d = JSON.parse(e.details || "{}") || {}; } catch (x) { d = {}; }
+    var rows = [], seen = {};
+    var add = function (k, v) {
+      k = String(k).toUpperCase();
+      if (v === undefined || v === null || v === "" || seen[k]) return;
+      seen[k] = 1; rows.push([k, String(v)]);
+    };
+    if (Array.isArray(d.rows) && d.rows.length) {
+      d.rows.forEach(function (r) { if (Array.isArray(r) && r.length >= 2) add(r[0], r[1]); });
+    } else {
+      String(e.summary || "").replace(/\.$/, "").split(/\. (?=[A-Z][A-Z0-9 \/()-]*: )/).slice(1).forEach(function (part) {
+        var i = part.indexOf(": ");
+        if (i > 0 && part.slice(0, i) !== "STATUS") add(part.slice(0, i), part.slice(i + 2));
+      });
+    }
+    add("STATUS", e.status);
+    if (e.source_event_at && Date.parse(e.source_event_at) !== Date.parse(e.logged_at)) add(d.stayLit ? "SINCE" : "OCCURRED", facilityTime(e.source_event_at));
+    add("LOGGED", facilityTime(e.logged_at));
+    add("EVENT ID", e.event_id);
+    return rows;
+  }
+  function facilityTime(iso) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return "";
+    try {
+      var p = {};
+      new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; });
+      return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute;
+    } catch (x) {
+      return new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    }
   }
   // The box sits top right and takes the room right of Maine's coast, leaving a
   // small gap, so it never covers the Northeast (at any window size or zoom).
@@ -375,7 +461,7 @@
     stopPlay();
     if (day) state.day = day > facilityToday() ? facilityToday() : day;
     if (range) state.range = range;
-    $("detail").hidden = true;
+    closeDetail();
     writeParams(); load();
   }
 
@@ -393,7 +479,7 @@
     $("playBtn").onclick = play;
     zoomSetup();
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") $("detail").hidden = true;
+      if (e.key === "Escape") closeDetail();
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
       if (e.key === "+" || e.key === "=") $("zoomIn").click();
       if (e.key === "-" || e.key === "_") $("zoomOut").click();
