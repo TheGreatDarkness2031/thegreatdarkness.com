@@ -67,7 +67,7 @@ export function readParagraphs(data, text, useShort) {
 }
 
 async function main() {
-  if (!/^\d{4}-W\d{2}$/.test(week)) { console.error("usage: voice.mjs 2026-W46 [--short] [--voice id] [--speed 1] [--out file.wav]"); process.exit(1); }
+  if (!/^\d{4}-W\d{2}$/.test(week) && !/^\d{4}-\d{2}-\d{2}$/.test(week)) { console.error("usage: voice.mjs 2026-W46 [--short] [--voice id] [--speed 1] [--out file.wav]"); process.exit(1); }
   const jsonFile = path.join(ROOT, "data", week + ".json");
   const txtFile = path.join(ROOT, "data", week + ".txt");
   const paragraphs = readParagraphs(

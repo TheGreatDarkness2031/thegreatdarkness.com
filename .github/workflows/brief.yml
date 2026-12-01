@@ -1,0 +1,155 @@
+# OER DAILY BRIEFING (2026-11-30, owner: daily video on the site only, last
+# 7 days kept; the weekly summary stays as it is). Every morning: the
+# previous facility day (00:00-23:59 Central) from Supabase site-answer
+# ?brief=<day>, voiced (Kokoro), drawn (/recap/render/?week=<day>), encoded
+# (ffmpeg, 1920x1080 + thumbnail) and filed as the GitHub Release
+# brief-<day>. Releases older than the newest 7 are deleted. The Publish
+# site workflow builds /recap/?view=daily from those releases. No YouTube.
+#
+# Incomplete or unreadable day = the run fails and nothing is published.
+#
+# Manual runs (Actions > Daily briefing > Run workflow):
+#   publish   build and file a day (empty = yesterday, Central time)
+#   dry-run   build only, files as a workflow artifact (today so far allowed)
+#   rerender  build again from the saved summary, replace the release files
+name: Daily briefing
+
+on:
+  schedule:
+    - cron: "40 7 * * *"     # 07:40 UTC = 01:40 / 02:40 Central, after the day's last checks
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [publish, dry-run, rerender]
+        default: publish
+      day:
+        description: "Day, e.g. 2026-11-29 (empty = yesterday, Central time)"
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: brief
+  cancel-in-progress: false
+
+jobs:
+  brief:
+    runs-on: ubuntu-24.04    # Playwright 1.57 has no Chromium for 26.04
+    timeout-minutes: 90
+    env:
+      MODE: ${{ github.event.inputs.mode || 'publish' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Pick the day
+        run: |
+          DAY="${{ github.event.inputs.day }}"
+          if [ -z "$DAY" ]; then
+            DAY=$(node -e '
+              const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" })
+                .formatToParts(new Date()).map((x) => [x.type, x.value]));
+              console.log(new Date(Date.UTC(+p.year, +p.month - 1, +p.day) - 86400000).toISOString().slice(0, 10));')
+          fi
+          echo "$DAY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || { echo "::error::bad day $DAY"; exit 1; }
+          echo "DAY=$DAY" >> "$GITHUB_ENV"
+          echo "TAG=brief-$DAY" >> "$GITHUB_ENV"
+          echo "BASE=OER-DAILY-BRIEFING-$DAY" >> "$GITHUB_ENV"
+          echo "Day $DAY, mode $MODE"
+
+      - name: Stop if this day is already filed
+        if: env.MODE == 'publish'
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already filed; use rerender to replace it."
+            echo "ALREADY=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install build tools (npm)
+        if: env.ALREADY != '1'
+        working-directory: recap
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Install build tools (ffmpeg)
+        if: env.ALREADY != '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Install build tools (Chromium)
+        if: env.ALREADY != '1'
+        working-directory: recap
+        run: npx playwright install --with-deps chromium
+
+      - name: Voice model cache
+        if: env.ALREADY != '1'
+        uses: actions/cache@v4
+        with:
+          path: recap/node_modules/@huggingface/transformers/.cache
+          key: kokoro-82m-v1.0-q8
+
+      - name: Day data and narration
+        if: env.ALREADY != '1'
+        run: |
+          if [ "$MODE" = "rerender" ]; then
+            mkdir -p recap/data
+            gh release download "$TAG" -p "$DAY.json" -D recap/data --clobber
+            node recap/build/week.js "$DAY" --renarrate
+          elif [ "$MODE" = "dry-run" ]; then
+            node recap/build/week.js "$DAY" --partial --dry
+          else
+            node recap/build/week.js "$DAY"
+          fi
+
+      - name: Voice
+        if: env.ALREADY != '1'
+        run: node recap/build/voice.mjs "$DAY"
+
+      - name: Video
+        if: env.ALREADY != '1'
+        env:
+          FFMPEG: ffmpeg
+        run: node recap/build/video.mjs "$DAY"
+
+      - name: Keep the files (dry run)
+        if: env.MODE == 'dry-run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-briefing-${{ env.DAY }}-dry-run
+          path: |
+            recap/out/OER-DAILY-BRIEFING-*
+            recap/data/${{ env.DAY }}.json
+          retention-days: 7
+
+      - name: File the release
+        if: (env.MODE == 'publish' && env.ALREADY != '1') || env.MODE == 'rerender'
+        run: |
+          FILES="recap/out/$BASE.mp4 recap/out/$BASE-THUMB.png recap/data/$DAY.json"
+          for f in $FILES; do [ -s "$f" ] || { echo "::error::missing $f"; exit 1; }; done
+          TITLE=$(node -e 'console.log(require("./recap/data/" + process.env.DAY + ".json").meta.title)')
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES --title "$TITLE" --notes "Daily briefing for $DAY (site only)." --latest=false
+          fi
+
+      # Only the newest 7 daily briefings stay (owner). Weekly releases are never touched.
+      - name: Remove briefings older than 7 days
+        if: (env.MODE == 'publish' && env.ALREADY != '1') || env.MODE == 'rerender'
+        run: |
+          gh release list --limit 200 --json tagName --jq '.[].tagName' | grep -E '^brief-[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort -r | tail -n +8 | while read -r old; do
+            echo "removing $old"
+            gh release delete "$old" --yes --cleanup-tag
+          done
+
+      - name: Publish the site
+        if: (env.MODE == 'publish' && env.ALREADY != '1') || env.MODE == 'rerender'
+        run: gh workflow run pages.yml

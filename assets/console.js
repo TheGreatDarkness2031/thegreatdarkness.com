@@ -45,8 +45,11 @@
       ["WATCH LOG", "/watch/"],
       ["MAINTENANCE LOG", "/maintenance/?view=records"],
       ["SYSTEM LOG", "/maintenance/?view=syslog"],
-      ["WEEKLY SUMMARY", "/recap/"],
       ["RSS CHANNEL", "/feed/"]
+    ]],
+    ["BRIEFINGS", [
+      ["DAILY BRIEFING", "/recap/?view=daily"],
+      ["WEEKLY SUMMARY", "/recap/"]
     ]],
     ["RESOURCES", [
       ["TOOLS", "/tools/"],

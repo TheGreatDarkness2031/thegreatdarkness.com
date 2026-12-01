@@ -6,11 +6,11 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="OER Weekly Summary: a short video and written summary every Monday of what the live monitors recorded the week before.">
+<meta name="description" content="OER Briefings: a short daily briefing video of what the live monitors recorded the day before (last seven days), and the weekly summary filed every Monday.">
 <meta property="og:site_name" content="The Great Darkness">
 <meta property="og:type" content="website">
-<meta property="og:title" content="OER // Weekly Summary">
-<meta property="og:description" content="OER Weekly Summary: a short video and written summary every Monday of what the live monitors recorded the week before.">
+<meta property="og:title" content="OER // Briefings">
+<meta property="og:description" content="OER Briefings: a short daily briefing video of what the live monitors recorded the day before (last seven days), and the weekly summary filed every Monday.">
 <meta property="og:url" content="https://thegreatdarkness.com/recap/">
 <link rel="canonical" href="https://thegreatdarkness.com/recap/">
 <meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-card.png">
@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="/assets/console.css">
 <link rel="alternate" type="application/rss+xml" title="OER // Weekly Summary" href="https://thegreatdarkness.com/recap/feed.xml">
 <script src="/assets/console.js"></script>
-<title>OER // Weekly Summary</title>
+<title>OER // Briefings</title>
 <style>
   body { margin: 0; padding: 18px 10px 30px; background: #000000; color: #bbbbbb; font-family: "Courier New", Courier, monospace; }
   .notice { max-width: 860px; margin: 0 auto; padding: 5px; background: #0a0a0a; border: 2px outset #888888; box-shadow: 4px 4px 0 #1a1a1a; }
@@ -52,29 +52,37 @@
   .s-NOMINAL { color: #00ff00; } .s-WATCH { color: #ffff00; } .s-ELEVATED { color: #ff9900; } .s-CRITICAL { color: #ff4040; }
   .summary p { padding-left: 10px; border-left: 2px solid #00aa00; color: #dddddd; }
   .none { color: #8a8a8a; font-size: 0.8rem; letter-spacing: 1px; text-align: center; padding: 30px 0; }
+  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 10px 0 0; font-size: 0.8rem; letter-spacing: 1px; }
+  .tabs a { text-decoration: none; }
+  .tabs a.on { color: #ffffff; background: #102a10; }
+  .video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
   .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-top: 16px; color: #8a8a8a; font-size: 0.6rem; letter-spacing: 1px; }
   @media (max-width: 560px) { .board { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<section class="notice" aria-label="Weekly summary">
+<section class="notice" aria-label="Briefings">
   <div class="notice-inner">
     <div class="label">[ OER PUBLIC NETWORK ACCESS NODE // GDK-001 ]</div>
-    <h1>WEEKLY SUMMARY</h1>
-    <div class="sub">OPERATIONAL EVENT REGISTER // FILED EACH MONDAY</div>
+    <h1>BRIEFINGS</h1>
+    <div class="sub" id="subLine">OPERATIONAL EVENT REGISTER // WEEKLY SUMMARY // FILED EACH MONDAY</div>
+    <nav class="tabs" aria-label="Briefings"><a href="/recap/?view=daily" data-view="daily">[ DAILY BRIEFING ]</a><a href="/recap/" data-view="weekly">[ WEEKLY SUMMARY ]</a></nav>
     <hr>
-    <p>Each week the register files a short summary of what its monitors recorded, Monday 00:00 to Sunday 23:59, U.S. Central time.
+    <p id="aboutDaily" hidden>Each morning the register files a short briefing of what its monitors recorded the day before, 00:00 to 23:59, U.S. Central time.
+      The last seven days are kept here. Counts, levels and contacts are the recorded data as logged.
+      Narration is a synthetic voice. Not an official alert service.</p>
+    <p id="aboutWeekly">Each week the register files a short summary of what its monitors recorded, Monday 00:00 to Sunday 23:59, U.S. Central time.
       Counts, levels and contacts are the recorded data as logged; a monitor that was quiet or without data says so.
       Narration is a synthetic voice. Not an official alert service.</p>
     <div class="bar">
-      <label for="weekPick">WEEK</label>
+      <label for="weekPick" id="pickLabel">WEEK</label>
       <select id="weekPick" aria-label="Week"></select>
-      <a href="/recap/feed.xml">[ RSS ]</a>
+      <a href="/recap/feed.xml" id="rssLink">[ RSS ]</a>
       <a href="/floor/">[ WATCH FLOOR ]</a>
     </div>
     <div id="week"><div class="none">RETRIEVING SUMMARIES...</div></div>
     <div class="foot">
-      <span>OER/PAN // WEEKLY SUMMARY</span>
+      <span id="footName">OER/PAN // WEEKLY SUMMARY</span>
       <span><a href="/sources/">[ DATA SOURCES ]</a> <a href="/privacy/">[ DATA HANDLING NOTICE ]</a> <a href="/terms/">[ TERMS OF USE ]</a> <a href="/">[ RETURN TO HOME ]</a></span>
     </div>
   </div>
@@ -84,11 +92,45 @@
   "use strict";
   var TZ = "America/Chicago";
   var box = document.getElementById("week"), pick = document.getElementById("weekPick");
-  var weeks = [];
+  var weeks = [], days = [];
+  // DAILY BRIEFING (2026-11-30): ?view=daily lists the last 7 days, played
+  // from the GitHub release file (no YouTube); the weekly view is unchanged.
+  var daily = new URLSearchParams(location.search).get("view") === "daily";
+  [].forEach.call(document.querySelectorAll(".tabs a"), function (a) { a.classList.toggle("on", (a.getAttribute("data-view") === "daily") === daily); });
+  if (daily) {
+    document.getElementById("aboutDaily").hidden = false;
+    document.getElementById("aboutWeekly").hidden = true;
+    document.getElementById("pickLabel").textContent = "DAY";
+    document.getElementById("subLine").textContent = "OPERATIONAL EVENT REGISTER // DAILY BRIEFING // FILED EACH MORNING";
+    document.getElementById("footName").textContent = "OER/PAN // DAILY BRIEFING";
+    document.getElementById("rssLink").hidden = true;
+    document.title = "OER // Daily Briefing";
+    pick.setAttribute("aria-label", "Day");
+  }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function day(ms, o) { return new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: TZ }, o)).format(new Date(ms)).toUpperCase(); }
   function label(w) { return w.week + " // ENDING " + day(Date.parse(w.to) - 1, { day: "2-digit", month: "short", year: "numeric" }); }
   function status(s) { return '<span class="s-' + esc(s) + '">' + esc(s || "NO DATA") + "</span>"; }
+
+  function showDay(key) {
+    var w = days.filter(function (x) { return x.day === key; })[0] || days[0];
+    if (!w) return;
+    pick.value = w.day;
+    var url = new URL(location.href);
+    if (url.searchParams.get("day") !== w.day) { url.searchParams.set("day", w.day); history.replaceState(null, "", url); }
+    var mid = Date.parse(w.from) + 43200000;
+    var video = w.video ? '<video controls preload="none" playsinline' + (w.thumb ? ' poster="' + esc(w.thumb) + '"' : "") + ' src="' + esc(w.video) + '" aria-label="' + esc(w.title) + '"></video>' : "";
+    var links = w.video ? ['<a href="' + esc(w.video) + '">[ DOWNLOAD VIDEO (MP4) ]</a>'] : [];
+    var board = (w.peaks || []).map(function (p) { return '<div><span style="color:' + esc(p[1] || "#bbbbbb") + '">' + esc(p[0]) + "</span>" + status(p[2]) + "</div>"; }).join("");
+    box.innerHTML = '<div class="period">' + esc(day(mid, { weekday: "long", day: "2-digit", month: "short", year: "numeric" }) + " // 00:00 - 23:59 CENTRAL") + "</div>" +
+      '<div class="video">' + video + (links.length ? '<div class="links">' + links.join("") + "</div>" : "") + "</div>" +
+      (video ? '<div class="hint">VIDEO PLAYS FROM THE SITE\'S GITHUB FILE STORE, LOADED ONLY WHEN PRESSED</div>' : "") +
+      "<h2>HIGHEST STATUS BY MONITOR</h2><div class=\"board\">" + board + "</div>" +
+      '<h2>WRITTEN BRIEFING</h2><div class="summary" id="text"><p>RETRIEVING...</p></div>';
+    fetch("/recap/data/" + encodeURIComponent(w.day) + ".json").then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById("text").innerHTML = d.narration.paragraphs.slice(1, -1).map(function (p) { return "<p>" + esc(p.sentences.join(" ")) + "</p>"; }).join("");
+    }).catch(function () { document.getElementById("text").innerHTML = "<p>BRIEFING TEXT UNAVAILABLE.</p>"; });
+  }
 
   function show(week) {
     var w = weeks.filter(function (x) { return x.week === week; })[0] || weeks[0];
@@ -124,13 +166,21 @@
 
   fetch("/recap/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
     weeks = (d && d.weeks) || [];
+    days = (d && d.days) || [];
+    if (daily) {
+      if (!days.length) throw new Error("none");
+      pick.innerHTML = days.map(function (w) { return '<option value="' + esc(w.day) + '">' + esc(day(Date.parse(w.from) + 43200000, { weekday: "short", day: "2-digit", month: "short", year: "numeric" })) + "</option>"; }).join("");
+      pick.addEventListener("change", function () { showDay(pick.value); });
+      showDay(new URLSearchParams(location.search).get("day"));
+      return;
+    }
     if (!weeks.length) throw new Error("none");
     pick.innerHTML = weeks.map(function (w) { return '<option value="' + esc(w.week) + '">' + esc(label(w)) + "</option>"; }).join("");
     pick.addEventListener("change", function () { show(pick.value); });
     show(new URLSearchParams(location.search).get("week"));
   }).catch(function () {
     pick.disabled = true;
-    box.innerHTML = '<div class="none">NO SUMMARIES ON FILE.</div>';
+    box.innerHTML = '<div class="none">' + (daily ? "NO BRIEFINGS ON FILE." : "NO SUMMARIES ON FILE.") + "</div>";
   });
 })();
 </script>

@@ -102,6 +102,8 @@
   "use strict";
   var q = new URLSearchParams(location.search);
   var week = String(q.get("week") || "").toUpperCase();
+  // DAILY BRIEFING (2026-11-30): ?week=2026-11-29 draws the same cards for one day.
+  var isDay = /^\d{4}-\d{2}-\d{2}$/.test(week);
   var fmt = q.get("fmt") === "tall" || q.get("fmt") === "thumb" ? q.get("fmt") : "wide";
   document.body.classList.add(fmt);
   var TZ = "America/Chicago";
@@ -111,6 +113,7 @@
   function fmtDay(ms, opts) { return new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: TZ }, opts)).format(new Date(ms)).toUpperCase(); }
   function periodText() {
     var from = Date.parse(data.summary.from), end = Date.parse(data.summary.to) - 1;
+    if (isDay) return fmtDay(from + 43200000, { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
     return fmtDay(from, { day: "2-digit", month: "short" }) + " - " + fmtDay(end, { day: "2-digit", month: "short", year: "numeric" });
   }
   function status(s) { return '<span class="s-' + esc(s) + '">' + esc(s) + "</span>"; }
@@ -122,7 +125,7 @@
 
   function top() {
     return '<div class="top"><img src="/assets/img/oer-seal-300.png" alt="">' +
-      '<div><div class="reg">OPERATIONAL EVENT REGISTER</div><div class="sub">WEEKLY SUMMARY // ' + esc(data.summary.week) + "</div></div>" +
+      '<div><div class="reg">OPERATIONAL EVENT REGISTER</div><div class="sub">' + (isDay ? "DAILY BRIEFING // " : "WEEKLY SUMMARY // ") + esc(data.summary.week) + "</div></div>" +
       '<div class="right"><div>' + esc(periodText()) + "</div><div>U.S. CENTRAL TIME</div></div></div>";
   }
   function foot(n, total) {
@@ -152,9 +155,10 @@
         "%;background:" + ({ NOMINAL: "#00a000", WATCH: "#d8d800", ELEVATED: "#ff9900", CRITICAL: "#ff2020", DEGRADED: "#6a6a6a", MISSING: "#1a1a1a" }[tl[i][1]] || "#1a1a1a") + '"></div>';
     }
     var days = "";
-    for (var d = 0; d < 7; d++) days += "<span>" + fmtDay(from + d * 86400000 + 43200000, { weekday: "short" }) + "</span>";
+    if (isDay) { ["00:00", "06:00", "12:00", "18:00"].forEach(function (h) { days += "<span>" + h + "</span>"; }); }
+    else for (var d = 0; d < 7; d++) days += "<span>" + fmtDay(from + d * 86400000 + 43200000, { weekday: "short" }) + "</span>";
     return '<div class="strip"><div class="bar">' + segs + '</div><div class="days">' + days + "</div>" +
-      '<div class="key">STATUS THROUGH THE WEEK // ' + status("NOMINAL") + " " + status("WATCH") + " " + status("ELEVATED") + " " +
+      '<div class="key">STATUS THROUGH THE ' + (isDay ? "DAY" : "WEEK") + ' // ' + status("NOMINAL") + " " + status("WATCH") + " " + status("ELEVATED") + " " +
       status("CRITICAL") + ' <span class="s-DEGRADED">DEGRADED</span> <span style="color:#555">NO DATA</span></div></div>';
   }
 
@@ -169,15 +173,15 @@
     data.summary.monitors.forEach(function (m) {
       board += '<div><span style="color:' + esc(m.color || "#33ff66") + '">' + esc(m.name) + "</span>" + status(m.peak || "NO DATA") + "</div>";
     });
-    return '<div class="title">OER WEEKLY<br>SUMMARY</div><div class="period">PERIOD ENDING ' +
-      esc(fmtDay(Date.parse(data.summary.to) - 1, { day: "numeric", month: "long", year: "numeric" })) + "</div>" +
+    return (isDay ? '<div class="title">OER DAILY<br>BRIEFING</div><div class="period">' + esc(fmtDay(Date.parse(data.summary.from) + 43200000, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))
+      : '<div class="title">OER WEEKLY<br>SUMMARY</div><div class="period">PERIOD ENDING ' + esc(fmtDay(Date.parse(data.summary.to) - 1, { day: "numeric", month: "long", year: "numeric" }))) + "</div>" +
       (fmt === "tall" ? "" : '<div class="board">' + board + "</div>");
   }
   function monitorCard(p, step) {
     var m = monitor(p.id), f = figure(m);
     return '<div class="name" style="color:' + esc(m.color || "#33ff66") + '">' + esc(m.name) + "</div>" +
       '<div class="row"><div><div class="fig">' + esc(f[0]) + '</div></div><div class="figlabel">' + esc(f[1]) + "</div>" +
-      '<div class="peak"><div class="lbl">HIGHEST STATUS THIS WEEK</div><span class="chip s-' + esc(m.peak) + '">' + esc(m.peak) + "</span></div></div>" +
+      '<div class="peak"><div class="lbl">' + (isDay ? "HIGHEST STATUS OF THE DAY" : "HIGHEST STATUS THIS WEEK") + '</div><span class="chip s-' + esc(m.peak) + '">' + esc(m.peak) + "</span></div></div>" +
       strip(m) + lines(p.sentences, step);
   }
   function quietCard(p, step) {
@@ -218,8 +222,8 @@
     data.summary.monitors.filter(function (m) { return m.peak && m.peak !== "NOMINAL"; }).slice(0, 4).forEach(function (m) {
       tl += '<div><span style="color:' + esc(m.color) + '">' + esc(m.name) + "</span>" + status(m.peak) + "</div>";
     });
-    return '<div class="title">OER WEEKLY SUMMARY</div><div class="period">WEEK ENDING ' +
-      esc(fmtDay(Date.parse(data.summary.to) - 1, { day: "numeric", month: "short", year: "numeric" })) + '</div><div class="tl">' + tl + "</div>";
+    return (isDay ? '<div class="title">OER DAILY BRIEFING</div><div class="period">' + esc(fmtDay(Date.parse(data.summary.from) + 43200000, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))
+      : '<div class="title">OER WEEKLY SUMMARY</div><div class="period">WEEK ENDING ' + esc(fmtDay(Date.parse(data.summary.to) - 1, { day: "numeric", month: "short", year: "numeric" }))) + '</div><div class="tl">' + tl + "</div>";
   }
 
   // showScene(scene, step): card `scene` with its first `step` lines.

@@ -6,6 +6,8 @@
 //   node recap/build/week.js 2026-W46 --from-file export.json
 //   node recap/build/week.js 2026-W47 --renarrate   wording again from the saved summary
 //   add --dry to write the files even when the week is incomplete (exit 0)
+//   node recap/build/week.js 2026-11-29          DAILY BRIEFING for one facility day
+//                                                (2026-11-30: Supabase ?brief= only, no short cut)
 //
 // Exit code 2 when the week is incomplete or the data couldn't be read:
 // the publishing workflow stops there and nothing is published.
@@ -13,11 +15,12 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { summarizeWeek, summarizeMap, narrateWeek, narrateShort, videoMeta } = require("./recap");
+const { summarizeWeek, summarizeMap, narrateWeek, narrateDay, narrateShort, videoMeta } = require("./recap");
 
 const ROOT = path.join(__dirname, "..", "..");
 const args = process.argv.slice(2);
 const week = String(args[0] || "").toUpperCase();
+const daily = /^\d{4}-\d{2}-\d{2}$/.test(week);
 const partial = args.includes("--partial");
 const fileArg = args.indexOf("--from-file");
 const renarrate = args.includes("--renarrate");
@@ -35,16 +38,17 @@ function apiUrl() {
 // Supabase) answers only when Supabase can't. Earlier weeks: Apps Script.
 const SUPABASE_FROM_WEEK = "2026-W50";
 const SUPABASE_RECAP = "https://lshgovxyhbaznshylzhq.supabase.co/functions/v1/site-answer?recap=";
+const SUPABASE_BRIEF = "https://lshgovxyhbaznshylzhq.supabase.co/functions/v1/site-answer?brief=";
 
 async function readSupabase() {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const res = await fetch(SUPABASE_RECAP + encodeURIComponent(week) + (partial ? "&partial=1" : ""), { signal: AbortSignal.timeout(120000) });
+      const res = await fetch((daily ? SUPABASE_BRIEF : SUPABASE_RECAP) + encodeURIComponent(week) + (partial ? "&partial=1" : ""), { signal: AbortSignal.timeout(120000) });
       const text = await res.text();
       if (res.ok && text.trim().charAt(0) === "{") {
         const exp = JSON.parse(text);
         // "week not over" etc. is the answer; a read failure tries again.
-        if (exp.ok || /NOT OVER|NOT STARTED|BAD WEEK/.test(String(exp.error))) return exp;
+        if (exp.ok || /NOT OVER|NOT STARTED|BAD WEEK|BAD DAY/.test(String(exp.error))) return exp;
         console.error("supabase attempt " + attempt + ": " + exp.error);
       } else console.error("supabase attempt " + attempt + ": HTTP " + res.status);
     } catch (e) {
@@ -76,6 +80,11 @@ async function readMap(summary) {
 
 async function readExport() {
   if (fileArg >= 0) return JSON.parse(fs.readFileSync(args[fileArg + 1], "utf8"));
+  if (daily) {
+    const exp = await readSupabase();
+    if (exp) { console.log("export: SUPABASE"); if (exp.ok) exp.week = exp.day; return exp; }
+    throw new Error("daily export not readable");
+  }
   if (week >= SUPABASE_FROM_WEEK) {
     const exp = await readSupabase();
     if (exp) { console.log("export: SUPABASE"); return exp; }
@@ -97,7 +106,7 @@ async function readExport() {
 }
 
 (async () => {
-  if (!/^\d{4}-W\d{2}$/.test(week)) { console.error("usage: week.js 2026-W46 [--partial]"); process.exit(1); }
+  if (!/^\d{4}-W\d{2}$/.test(week) && !daily) { console.error("usage: week.js 2026-W46 | 2026-11-29 [--partial]"); process.exit(1); }
   const outDir = path.join(ROOT, "recap", "data");
   let summary, saved = {};
   try { saved = JSON.parse(fs.readFileSync(path.join(outDir, week + ".json"), "utf8")); } catch (e) { saved = {}; }
@@ -117,11 +126,11 @@ async function readExport() {
     if (map) summary.map = map;
     console.log("map: " + (map ? map.total + " contacts, " + map.stacks.length + " marks" : "NOT READ (left out)"));
   }
-  const narration = narrateWeek(summary);
-  const short = narrateShort(summary);
+  const narration = daily ? narrateDay(summary) : narrateWeek(summary);
+  const short = daily ? null : narrateShort(summary);
   const meta = videoMeta(summary, narration);
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, week + ".json"), JSON.stringify(Object.assign({ summary, narration, short, meta },
+  fs.writeFileSync(path.join(outDir, week + ".json"), JSON.stringify(Object.assign({ summary, narration, meta }, short ? { short } : {},
     // YouTube ids stay with the week through a re-render.
     saved.youtube ? { youtube: saved.youtube } : {}, saved.youtubeShort ? { youtubeShort: saved.youtubeShort } : {}), null, 1) + "\n");
   fs.writeFileSync(path.join(outDir, week + ".txt"), narration.text + "\n");

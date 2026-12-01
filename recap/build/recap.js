@@ -21,7 +21,12 @@ function parts(ms) {
 }
 const dayName = (ms) => { const p = parts(ms); return p.weekday + " " + p.day + " " + p.month; };
 const dayTime = (ms) => { const p = parts(ms); return p.weekday + " " + p.day + " " + p.month + " at " + p.hour + ":" + p.minute; };
+const dayTimeWeek = dayTime;
 const longDate = (ms) => { const p = parts(ms); return p.day + " " + p.month + " " + p.year; };
+const fullDate = (ms) => { const p = parts(ms); return p.weekday + " " + p.day + " " + p.month + " " + p.year; };
+const clockTime = (ms) => { const p = parts(ms); return "at " + p.hour + ":" + p.minute; };
+// DAILY BRIEFING (2026-11-30): a summary whose label is a day, not a week.
+const isDaily = (sum) => /^\d{4}-\d{2}-\d{2}$/.test(String(sum && sum.week));
 
 // ---------- summary ----------
 
@@ -324,8 +329,9 @@ function isQuiet(m) {
 
 // Notes on the data itself. `who` = "" for a monitor's own scene, or the
 // monitor name on the shared quiet line.
-function dataNotes(m, who) {
+function dataNotes(m, who, daily) {
   const out = [];
+  const dayTime = daily ? clockTime : dayTimeWeek;
   const lead = (text) => (who ? who + ": " + text.charAt(0).toLowerCase() + text.slice(1) : text);
   if (m.startedAt) out.push(lead("Records for this period begin " + dayTime(m.startedAt) + "."));
   if (m.degradedMinutes >= DEGRADED_SPOKEN_MIN) out.push(lead("Source degraded for " + hoursText(m.degradedMinutes) + "."));
@@ -334,14 +340,15 @@ function dataNotes(m, who) {
 }
 
 // One monitor's sentences (quiet monitors share one line instead).
-function monitorSentences(m, weekFrom) {
+function monitorSentences(m, weekFrom, daily) {
+  const when = daily ? clockTime : dayTime;
   const name = plainCase(m.name);
   if (m.peak === null) return [name + ". No data recorded for this period."];
   const s = [];
   if (m.id === "USGS" && m.quakes) {
     const q = m.quakes;
     s.push(name + ". " + plural(q.count, "earthquake", "earthquakes") + " recorded." + (q.m25 ? " " + q.m25 + " at magnitude 2.5 or above." : ""));
-    if (q.largest) s.push("Largest: magnitude " + num(q.largest.mag) + ", " + speakPlace(q.largest.place) + ", " + dayName(q.largest.t) + ".");
+    if (q.largest) s.push("Largest: magnitude " + num(q.largest.mag) + ", " + speakPlace(q.largest.place) + ", " + (daily ? clockTime : dayName)(q.largest.t) + ".");
   } else if (COUNT[m.id] && m.contacts) {
     s.push(name + ". " + COUNT[m.id](m.contacts) + ".");
   } else {
@@ -368,12 +375,12 @@ function monitorSentences(m, weekFrom) {
     s.push(...items);
   }
   if (m.peak !== "NOMINAL") {
-    const when = m.peakAt <= Date.parse(weekFrom) ? "carried over from the previous period" : dayTime(m.peakAt);
-    s.push("Overall status reached: " + m.peak + ", " + when + ".");
+    const at = m.peakAt <= Date.parse(weekFrom) ? (daily ? "carried over from the previous day" : "carried over from the previous period") : when(m.peakAt);
+    s.push("Overall status reached: " + m.peak + ", " + at + ".");
   } else {
     s.push("Overall status remained NOMINAL.");
   }
-  return s.concat(dataNotes(m, ""));
+  return s.concat(dataNotes(m, "", daily));
 }
 
 // ---------- event map (2026-11-28) ----------
@@ -398,9 +405,10 @@ function summarizeMap(ans, M) {
   };
 }
 
-function mapSentences(map) {
+function mapSentences(map, daily) {
   if (!map || !map.total) return [];
-  return ["On the event map, " + plural(map.total, "contact logged across the country this week", "contacts logged across the country this week") +
+  const span = daily ? " during the day" : " this week";
+  return ["On the event map, " + plural(map.total, "contact logged across the country" + span, "contacts logged across the country" + span) +
     (map.raised ? ", " + map.raised + " of them above nominal." : ", all at nominal.")];
 }
 
@@ -420,6 +428,37 @@ function narrateWeek(sum) {
     paragraphs.push({ kind: "quiet", ids: quiet.map((m) => m.id), sentences: s });
   }
   paragraphs.push({ kind: "outro", sentences: [pick(OUTRO, sum.week)] });
+  return finishNarration(paragraphs);
+}
+
+// The DAILY BRIEFING (2026-11-30, site only): the same scenes for one day,
+// one contact read out per monitor so it stays near a minute and a half.
+const INTRO_DAY = [
+  (d) => "Operational Event Register. Daily briefing for " + d + ".",
+  (d) => "Operational Event Register. Daily monitor briefing, " + d + ".",
+  (d) => "Operational Event Register. Briefing for " + d + "."
+];
+const OUTRO_DAY = [
+  "End of daily briefing. Monitoring continues. thegreatdarkness.com.",
+  "End of briefing. Live status at thegreatdarkness.com.",
+  "Briefing ends. Monitoring continues at thegreatdarkness.com."
+];
+function narrateDay(sum) {
+  const paragraphs = [{ kind: "intro", sentences: [pick(INTRO_DAY, sum.week)(fullDate(Date.parse(sum.from) + 43200000))] }];
+  const ms = mapSentences(sum.map, true);
+  if (ms.length) paragraphs.push({ kind: "map", sentences: ms });
+  const quiet = [];
+  for (const m of sum.monitors) {
+    if (m.peak !== null && isQuiet(m)) { quiet.push(m); continue; }
+    const one = Object.assign({}, m, { top: m.top.slice(0, 1) });
+    paragraphs.push({ kind: "monitor", id: m.id, sentences: monitorSentences(one, sum.from, true) });
+  }
+  if (quiet.length) {
+    const s = [pick(QUIET, sum.week)(joinNames(quiet.map((m) => plainCase(m.name))))];
+    for (const m of quiet) s.push(...dataNotes(m, plainCase(m.name), true));
+    paragraphs.push({ kind: "quiet", ids: quiet.map((m) => m.id), sentences: s });
+  }
+  paragraphs.push({ kind: "outro", sentences: [pick(OUTRO_DAY, sum.week)] });
   return finishNarration(paragraphs);
 }
 
@@ -459,6 +498,20 @@ const SOURCES_CREDIT = "Data: USGS Earthquake Hazards Program; National Weather 
 function videoMeta(sum, narration) {
   const end = Date.parse(sum.to) - 1;
   const p = parts(end);
+  if (isDaily(sum)) {
+    const day = Date.parse(sum.from) + 43200000;
+    return {
+      title: ("OER DAILY BRIEFING // " + fullDate(day)).slice(0, 100),
+      description: ["Operational Event Register daily briefing, " + fullDate(day) + " (U.S. Central time). Every figure is what the site's live monitors recorded that day.",
+        "",
+        ...narration.paragraphs.filter((x) => x.kind === "monitor" || x.kind === "quiet").map((x) => x.sentences.join(" ")),
+        "",
+        "Independent creative project. Not an official alert service. Narration is a synthetic voice.",
+        "",
+        SOURCES_CREDIT].join("\n").replace(/[<>]/g, "").slice(0, 4900),
+      tags: []
+    };
+  }
   const lines = narration.paragraphs.filter((x) => x.kind === "monitor" || x.kind === "quiet").map((x) => x.sentences.join(" "));
   const description = [
     "Operational Event Register weekly summary, " + dayName(Date.parse(sum.from)) + " to " + dayName(end) + " " + p.year + " (U.S. Central time). " +
@@ -483,6 +536,6 @@ function videoMeta(sum, narration) {
 }
 
 module.exports = {
-  summarizeWeek, summarizeMap, mapSentences, narrateWeek, narrateShort, videoMeta, summarizeHistory, summarizeContacts, summarizeQuakes,
+  summarizeWeek, summarizeMap, mapSentences, narrateWeek, narrateDay, isDaily, narrateShort, videoMeta, summarizeHistory, summarizeContacts, summarizeQuakes,
   speakPlace, speakContact, plainCase, pick, longDate, dayName, isQuiet, RANK
 };

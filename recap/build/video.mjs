@@ -31,7 +31,9 @@ const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : "";
 const FPS = 30;
 export const SHORT_MAX_SECONDS = 59;
 
-export const fileBase = (w) => "OER-WEEKLY-SUMMARY-" + w;
+// DAILY BRIEFING (2026-11-30): a day key (2026-11-29) = wide video + thumbnail only.
+export const isDayKey = (w) => /^\d{4}-\d{2}-\d{2}$/.test(String(w));
+export const fileBase = (w) => (isDayKey(w) ? "OER-DAILY-BRIEFING-" : "OER-WEEKLY-SUMMARY-") + w;
 
 // Frames: one per spoken line. A line's card shows from its start to the
 // next line's start; the first card from 0, the last to the end.
@@ -119,9 +121,9 @@ function readTiming(file) {
 }
 
 async function main() {
-  if (!/^\d{4}-W\d{2}$/.test(week)) { console.error("usage: video.mjs 2026-W47 [--only wide|tall|thumb]"); process.exit(1); }
+  if (!/^\d{4}-W\d{2}$/.test(week) && !isDayKey(week)) { console.error("usage: video.mjs 2026-W47 | 2026-11-29 [--only wide|tall|thumb]"); process.exit(1); }
   const data = JSON.parse(fs.readFileSync(path.join(RECAP, "data", week + ".json"), "utf8"));
-  if (!data.narration || !data.narration.paragraphs || !data.short || !data.meta) throw new Error(week + ".json is from before stage 3: run week.js " + week + " --renarrate");
+  if (!data.narration || !data.narration.paragraphs || (!data.short && !isDayKey(week)) || !data.meta) throw new Error(week + ".json is from before stage 3: run week.js " + week + " --renarrate");
   const base = fileBase(week);
   const { chromium } = await import("playwright");
   const srv = await serve();
@@ -138,7 +140,7 @@ async function main() {
       encode(path.join(dir, "list.txt"), path.join(OUT, week + ".wav"), timing.duration, path.join(OUT, base + ".mp4"));
       console.log(base + ".mp4: " + timing.duration.toFixed(1) + " s, " + frames.length + " cards");
     }
-    if (!only || only === "tall") {
+    if ((!only || only === "tall") && !isDayKey(week)) {
       const timing = readTiming(path.join(OUT, week + "-short.timing.json"));
       if (timing.duration > SHORT_MAX_SECONDS) throw new Error("vertical cut is " + timing.duration.toFixed(1) + " s, over " + SHORT_MAX_SECONDS);
       const frames = frameTimes(timing);
@@ -157,7 +159,7 @@ async function main() {
       await page.close();
       const m = data.meta;
       fs.writeFileSync(path.join(OUT, base + "-YOUTUBE.txt"),
-        "TITLE\n" + m.title + "\n\nSHORT TITLE\n" + m.shortTitle + "\n\nDESCRIPTION\n" + m.description + "\n\nTAGS\n" + m.tags.join(", ") + "\n");
+        "TITLE\n" + m.title + (m.shortTitle ? "\n\nSHORT TITLE\n" + m.shortTitle : "") + "\n\nDESCRIPTION\n" + m.description + (m.tags && m.tags.length ? "\n\nTAGS\n" + m.tags.join(", ") : "") + "\n");
       console.log(base + "-THUMB.png, " + base + "-YOUTUBE.txt");
     }
   } finally {

@@ -45,6 +45,23 @@ export function entryFor(release, data) {
   };
 }
 
+// DAILY BRIEFING (2026-11-30): releases brief-<day>, the last 7 kept by the daily job.
+export function entryForDay(release, data) {
+  const key = data.summary.week;
+  const asset = (n) => { const a = (release.assets || []).find((x) => x.name === n); return a ? a.browser_download_url : ""; };
+  const base = "OER-DAILY-BRIEFING-" + key;
+  return {
+    day: key, from: data.summary.from, to: data.summary.to, title: data.meta.title,
+    published: release.published_at || release.created_at || "", release: release.html_url || "",
+    video: asset(base + ".mp4"), thumb: asset(base + "-THUMB.png"),
+    peaks: data.summary.monitors.map((m) => [m.name, m.color, m.peak])
+  };
+}
+export function validDay(data) {
+  return !!(data && data.summary && /^\d{4}-\d{2}-\d{2}$/.test(data.summary.week) && Array.isArray(data.summary.monitors) &&
+    data.narration && Array.isArray(data.narration.paragraphs) && data.meta && data.meta.title);
+}
+
 export function validWeek(data) {
   return !!(data && data.summary && /^\d{4}-W\d{2}$/.test(data.summary.week) && Array.isArray(data.summary.monitors) &&
     data.narration && Array.isArray(data.narration.paragraphs) && data.meta && data.meta.title);
@@ -63,21 +80,32 @@ export function rss(weeks, datas, built) {
     "  <language>en</language>\n  <lastBuildDate>" + new Date(built).toUTCString() + "</lastBuildDate>\n" + items.join("\n") + (items.length ? "\n" : "") + "</channel>\n</rss>\n";
 }
 
-function write(weeks, datas) {
+function write(weeks, datas, days) {
+  days = days || [];
   fs.mkdirSync(path.join(RECAP, "data"), { recursive: true });
   for (const [w, d] of Object.entries(datas)) fs.writeFileSync(path.join(RECAP, "data", w + ".json"), JSON.stringify(d) + "\n");
   const built = new Date().toISOString();
-  fs.writeFileSync(path.join(RECAP, "index.json"), JSON.stringify({ ok: true, built, weeks }) + "\n");
+  fs.writeFileSync(path.join(RECAP, "index.json"), JSON.stringify({ ok: true, built, weeks, days }) + "\n");
   fs.writeFileSync(path.join(RECAP, "feed.xml"), rss(weeks, datas, built));
-  console.log("weekly summaries: " + weeks.length + " week(s)" + (weeks.length ? ", newest " + weeks[0].week : ""));
+  console.log("weekly summaries: " + weeks.length + " week(s)" + (weeks.length ? ", newest " + weeks[0].week : "") + "; daily briefings: " + days.length);
 }
 
 async function fromReleases() {
   const headers = { accept: "application/vnd.github+json" };
   if (process.env.GITHUB_TOKEN) headers.authorization = "Bearer " + process.env.GITHUB_TOKEN;
   const releases = await getJson("https://api.github.com/repos/" + REPO + "/releases?per_page=100", headers);
-  const weeks = [], datas = {};
+  const weeks = [], datas = {}, days = [];
   for (const r of releases) {
+    const dm = /^brief-(\d{4}-\d{2}-\d{2})$/.exec(r.tag_name || "");
+    if (dm && !r.draft && !r.prerelease) {
+      const a = (r.assets || []).find((x) => x.name === dm[1] + ".json");
+      if (!a) continue;
+      const d = await getJson(a.browser_download_url);
+      if (!validDay(d) || d.summary.week !== dm[1]) { console.log("::warning::" + a.name + " not usable"); continue; }
+      datas[dm[1]] = d;
+      days.push(entryForDay(r, d));
+      continue;
+    }
     const m = /^recap-(\d{4}-W\d{2})$/.exec(r.tag_name || "");
     if (!m || r.draft || r.prerelease) continue;
     const a = (r.assets || []).find((x) => x.name === m[1] + ".json");
@@ -88,23 +116,25 @@ async function fromReleases() {
     weeks.push(entryFor(r, d));
   }
   weeks.sort((x, y) => (x.week < y.week ? 1 : -1));
-  return { weeks, datas };
+  days.sort((x, y) => (x.day < y.day ? 1 : -1));
+  return { weeks, datas, days: days.slice(0, 7) };
 }
 
 async function fromLiveSite() {
   const idx = await getJson(LIVE + "/index.json");
   const datas = {};
   for (const w of idx.weeks || []) datas[w.week] = await getJson(LIVE + "/data/" + w.week + ".json");
-  return { weeks: idx.weeks || [], datas };
+  for (const w of idx.days || []) datas[w.day] = await getJson(LIVE + "/data/" + w.day + ".json");
+  return { weeks: idx.weeks || [], datas, days: idx.days || [] };
 }
 
 async function main() {
   try {
     const r = await fromReleases();
-    write(r.weeks, r.datas);
+    write(r.weeks, r.datas, r.days);
   } catch (e) {
     console.log("::warning::weekly summary releases not readable (" + e.message + "); keeping the published copy");
-    try { const r = await fromLiveSite(); write(r.weeks, r.datas); } catch (e2) { console.log("::warning::no published weekly summary list either (" + e2.message + ")"); }
+    try { const r = await fromLiveSite(); write(r.weeks, r.datas, r.days); } catch (e2) { console.log("::warning::no published weekly summary list either (" + e2.message + ")"); }
   }
 }
 
