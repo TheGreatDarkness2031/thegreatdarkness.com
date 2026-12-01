@@ -38,7 +38,7 @@
       ["NEAR-EARTH", "/monitor/neo/"],
       ["TRANSPORT", "/monitor/transport/"]
     ]],
-    ["ALERTS", "/alerts/"],
+    ["ALERTS", "/alerts/about/"],
     ["RECORDS", [
       ["EVENT LOG", "/events/"],
       ["EVENT MAP", "/map/"],

@@ -15,7 +15,7 @@
     // Amber like the homepage's OER ALERTS box (owner 2026-11-16: one look throughout).
     div.style.cssText = "margin-top:14px;text-align:center;";
     var a = document.createElement("a");
-    a.href = "/alerts/?ch=" + encodeURIComponent(prefix);
+    a.href = "/alerts/about/?ch=" + encodeURIComponent(prefix);
     a.textContent = "> GET ALERTS FROM THIS MONITOR ON YOUR PHONE OR COMPUTER";
     a.style.cssText = "display:inline-block;max-width:100%;box-sizing:border-box;padding:10px 18px;border:2px solid #cc8a00;" +
       "background:#0d0900;color:#ffbf33;font:bold 14px/1.3 'Courier New',Courier,monospace;letter-spacing:1px;text-decoration:none;" +
