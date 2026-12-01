@@ -2350,14 +2350,13 @@
       return -1;
     }
 
-    // No browser menu anywhere on the game screen while playing: a right-click
-    // that lands on the board's edge or moves off the board while pressed
-    // would otherwise open it (owner, 2026-11-25).
+    // No browser menu anywhere in the game (owner, 2026-11-25; again
+    // 2026-11-30): right-click is the flag button, and a flag that ends the
+    // game switches screens before the menu event arrives, so the old
+    // "game screen only" rule still let it open. Text boxes keep theirs.
     document.addEventListener("contextmenu", function(e) {
-      const playing = document.getElementById("gameScreen");
-      if (e.target === canvas || (playing && playing.style.display !== "none" && playing.contains(e.target))) {
-        e.preventDefault();
-      }
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
     }, true);
 
     canvas.addEventListener("pointerdown", function(e) {

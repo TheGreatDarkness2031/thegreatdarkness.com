@@ -222,9 +222,9 @@
       var rad = (RADIUS[s.r] + (s.list.length > 1 ? Math.min(4, Math.log(s.list.length) / Math.LN2 * 1.4) : 0)) / z;
       var b = el("g", { "class": "blip", tabindex: "0", role: "img", "aria-label": (SRC[s.src] || {}).label + ": " + s.list.length + " contact" + (s.list.length > 1 ? "s" : "") + ", " + LEVELS[s.r] }, g);
       b.style.opacity = fade;
-      el("circle", { cx: s.x.toFixed(1), cy: s.y.toFixed(1), r: (rad * 2.3).toFixed(2), fill: col, opacity: "0.11" }, b);
-      el("circle", { cx: s.x.toFixed(1), cy: s.y.toFixed(1), r: rad.toFixed(2), fill: col, opacity: "0.88" }, b);
-      if (s.r >= 3) el("circle", { cx: s.x.toFixed(1), cy: s.y.toFixed(1), r: (rad + 5 / z).toFixed(2), fill: "none", stroke: col, "stroke-width": (1.2 / z).toFixed(3), "class": "crit" }, b);
+      el("circle", { cx: s.x.toFixed(2), cy: s.y.toFixed(2), r: (rad * 2.3).toFixed(2), fill: col, opacity: "0.11" }, b);
+      el("circle", { cx: s.x.toFixed(2), cy: s.y.toFixed(2), r: rad.toFixed(2), fill: col, opacity: "0.88" }, b);
+      if (s.r >= 3) el("circle", { cx: s.x.toFixed(2), cy: s.y.toFixed(2), r: (rad + 5 / z).toFixed(2), fill: "none", stroke: col, "stroke-width": (1.2 / z).toFixed(3), "class": "crit" }, b);
       if (s.list.length > 1) { var t = el("text", { x: (s.x + rad + 2 / z).toFixed(2), y: (s.y - rad).toFixed(2), "class": "n", "font-size": (10 / z).toFixed(2) }, b); t.textContent = s.list.length; }
       var show = function () { showStack(s); };
       b.addEventListener("mouseenter", function () { if (!drag) show(); }); b.addEventListener("focus", show);
@@ -261,10 +261,14 @@
   }
 
   // ---------- zoom (wheel, drag, double-click, pinch, buttons, + - 0 keys) ----------
-  var MAX_ZOOM = 12, drag = null, moved = false, pointers = {}, pinch = null, redraw = 0;
+  var MAX_ZOOM = 40, drag = null, moved = false, pointers = {}, pinch = null, redraw = 0;
   function setView(v) {
     var w = Math.min(W, Math.max(W / MAX_ZOOM, v.w)), h = w * H / W;
-    var x = Math.min(W - w, Math.max(0, v.x)), y = Math.min(H - h, Math.max(0, v.y));
+    // Zoomed in, the view may go past the map edge by up to half its own size,
+    // so a place on the edge (Washington, New England, Florida) can be brought
+    // to the middle of the window (owner, 2026-11-30). Not zoomed = no slack.
+    var mx = Math.min(w / 2, W - w), my = Math.min(h / 2, H - h);
+    var x = Math.min(W - w + mx, Math.max(-mx, v.x)), y = Math.min(H - h + my, Math.max(-my, v.y));
     state.view = { x: x, y: y, w: w, h: h };
     var svg = $("mapSvg");
     svg.setAttribute("viewBox", x.toFixed(2) + " " + y.toFixed(2) + " " + w.toFixed(2) + " " + h.toFixed(2));
