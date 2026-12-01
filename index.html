@@ -2013,6 +2013,19 @@
   .orient-quote { margin: 4px 0 2px; padding: 6px 9px; border-left: 2px solid #7fd18b; background: #0b0b0b; color: #e6e6e6; overflow-wrap: anywhere; }
   .orient-btn { margin: 4px 8px 0 0; padding: 3px 6px; background: #1b1b1b; color: #e6e6e6; border: 1px solid #8a8a8a; font: 12px "Courier New", monospace; letter-spacing: 1px; cursor: pointer; }
   .orient-btn:hover { background: #262626; }
+  /* The pass leads the page (owner 2026-11-30, "how it would look before the clock was
+     wedged in"): one large orientation button, two smaller ways in. After the last
+     orientation record the large one becomes RESUME WATCH FLOOR (start-here.js). */
+  .orient-lead { margin: 10px 0 4px; padding: 12px 10px 10px; border: 1px solid #8a8a8a; background: #141414; text-align: center; }
+  .orient-lead .orient-btn.big { display: inline-block; font-size: 17px; font-weight: bold; padding: 8px 18px; letter-spacing: 2px; color: #ffffff; border: 2px outset #b0b0b0; background: #262626; margin: 0; text-decoration: none; }
+  .orient-lead .orient-btn.big:active { border-style: inset; }
+  .orient-lead [hidden] { display: none !important; }
+  .orient-lead .rec { margin-top: 6px; color: #e0b050; font-size: 11px; letter-spacing: 2px; }
+  .orient-lead .orient-reader { text-align: left; }
+  .pass-paths { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin: 10px 0 2px; }
+  .pass-paths a { color: #7fd18b; text-decoration: none; border: 1px solid #3f6f47; padding: 3px 10px; font-weight: bold; }
+  .pass-paths a:hover, .pass-paths a:focus { background: #102414; }
+  @media (max-width: 420px) { .orient-lead .orient-btn.big { font-size: 15px; padding: 8px 10px; letter-spacing: 1px; } }
   .orient-btn:disabled { color: #777777; border-color: #555555; cursor: default; }
   .orient-reader { margin-top: 6px; }
   .orient-rec-head { color: #ffffff; font-size: 11px; margin-top: 4px; }
@@ -2340,6 +2353,35 @@
       </div>
     </section>
 
+    <section class="late-addendum facility-directory visitor-pass" aria-labelledby="passTitle">
+      <div class="late-addendum-inner">
+        <div class="retained-resources-title" id="passTitle">=== VISITOR PASS ===</div>
+        <div class="pass-card">
+          <div class="pass-head">
+            <div class="pass-badge" id="passBadge">BADGE GN-<span id="passNo">--</span> // NOT CLEARED</div>
+            <div class="pass-line" id="passIssued">ISSUED --</div>
+            <div class="pass-line pass-escort">ESCORT: NONE AVAILABLE. PROCEED UNESCORTED.</div>
+            <div class="pass-line pass-first">FIRST VISIT: COMPLETE ORIENTATION BEFORE ENTERING THE FACILITY.</div>
+          </div>
+          <div class="orient-lead" id="orientLead">
+            <a class="orient-btn big" id="orientResume" href="/floor/" hidden>[ RESUME WATCH FLOOR ]</a>
+            <button type="button" class="orient-btn big" id="orientBegin">[ BEGIN ORIENTATION ]</button>
+            <div class="rec" id="orientRec">RECOMMENDED FOR FIRST-TIME VISITORS // FIRST RECORDS, 1996-1998</div>
+            <div class="orient-reader" id="orientReader" aria-live="polite" hidden></div>
+          </div>
+          <div class="pass-paths"><a href="/floor/" id="passFloor">[ ENTER WATCH FLOOR ]</a><a href="/wiki/?a=records-index">[ BROWSE RECORDS ]</a></div>
+          <div class="pass-sub">PERMITTED AREAS</div>
+          <ul class="pass-areas">
+            <li><a href="/floor/">WATCH FLOOR</a><span>RADAR, MONITORS, EVENT FEED</span></li>
+            <li><a href="/watch/">WATCH LOG</a><span>WATCH FLOOR RECORDS, 1998-2026</span></li>
+            <li><a href="/maintenance/?view=records">MAINTENANCE LOG</a><span>ENGINEERING RECORDS, 1996-2026</span></li>
+            <li><a href="#publicLog" id="passLeave">PUBLIC LOG</a><span>SIGN IN BEFORE YOU LEAVE</span></li>
+          </ul>
+          
+        </div>
+      </div>
+    </section>
+
     <section class="system-status">
       <div class="system-status-inner">
 
@@ -2367,29 +2409,6 @@
       </div>
     </section>
 
-    <section class="late-addendum facility-directory visitor-pass" aria-labelledby="passTitle">
-      <div class="late-addendum-inner">
-        <div class="retained-resources-title" id="passTitle">=== VISITOR PASS ===</div>
-        <div class="pass-card">
-          <div class="pass-head">
-            <div class="pass-badge" id="passBadge">BADGE GN-<span id="passNo">--</span> // NOT CLEARED</div>
-            <div class="pass-line" id="passIssued">ISSUED --</div>
-            <div class="pass-line pass-escort">ESCORT: NONE AVAILABLE. PROCEED UNESCORTED.</div>
-            <div class="pass-line pass-first">FIRST VISIT: COMPLETE ORIENTATION BEFORE ENTERING THE FACILITY.</div>
-          </div>
-          <div class="pass-sub">PERMITTED AREAS</div>
-          <ul class="pass-areas">
-            <li><a href="/floor/">WATCH FLOOR</a><span>RADAR, MONITORS, EVENT FEED</span></li>
-            <li><a href="/watch/">WATCH LOG</a><span>WATCH FLOOR RECORDS, 1998-2026</span></li>
-            <li><a href="/maintenance/?view=records">MAINTENANCE LOG</a><span>ENGINEERING RECORDS, 1996-2026</span></li>
-            <li><a href="#publicLog" id="passLeave">PUBLIC LOG</a><span>SIGN IN BEFORE YOU LEAVE</span></li>
-          </ul>
-          <div class="pass-sub">ORIENTATION</div>
-          <div class="pass-line">FIRST RECORDS, 1996-1998 <button type="button" class="orient-btn" id="orientBegin">[ BEGIN ORIENTATION ]</button></div>
-          <div class="orient-reader" id="orientReader" aria-live="polite" hidden></div>
-        </div>
-      </div>
-    </section>
 
     <section class="late-addendum facility-directory">
       <div class="late-addendum-inner">

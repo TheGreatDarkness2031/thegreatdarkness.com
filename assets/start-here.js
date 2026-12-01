@@ -61,6 +61,30 @@
     var badge = $("passBadge"), escort = document.querySelector(".pass-escort");
     if (refs.length && badge) badge.lastChild.textContent = " // CLEARED";
     if (refs.length >= 2 && escort) escort.textContent = "ESCORT: NOT REQUIRED.";
+    // Orientation done (the last record was reached): the large button sends
+    // the visitor back to the floor; orientation can still be read again.
+    if (pass.oriented > 0) {
+      var first = document.querySelector(".pass-first"), begin = $("orientBegin"), resume = $("orientResume"), rec = $("orientRec");
+      if (first) first.textContent = "ORIENTATION: COMPLETE.";
+      if (resume && begin) {
+        resume.hidden = false;
+        begin.classList.remove("big");
+        begin.textContent = "[ REREAD ORIENTATION ]";
+        begin.style.margin = "8px 0 0";
+        begin.style.display = "table";
+        begin.style.marginLeft = begin.style.marginRight = "auto";
+      }
+      if (rec) rec.textContent = "WELCOME BACK // BADGE GN-" + pad(pass.no);
+      if ($("passFloor")) $("passFloor").hidden = true;   // the large button already goes there
+    }
+  }
+  function markOriented() {
+    var pass = readPass();
+    if (pass.oriented > 0) return;
+    pass.oriented = Date.now();
+    try { localStorage.setItem(PASS_KEY, JSON.stringify(pass)); } catch (e) {}
+    var first = document.querySelector(".pass-first");
+    if (first) first.textContent = "ORIENTATION: COMPLETE.";
   }
 
   // ---- SUGGESTED READING ----
@@ -138,6 +162,7 @@
     nav.appendChild(prev); nav.appendChild(next); nav.appendChild(open);
     box.appendChild(n); box.appendChild(head); box.appendChild(meta); box.appendChild(text); box.appendChild(nav);
     var want = at;
+    if (at === path.length - 1) markOriented();
     loadRecord(path[at]).then(function (r) {
       if (want !== at) return;
       head.textContent = r.head;
@@ -159,6 +184,8 @@
       if (!path.length) { begin.hidden = true; }
       begin.addEventListener("click", function () {
         begin.hidden = true;
+        if ($("orientResume")) $("orientResume").hidden = true;
+        if ($("orientRec")) $("orientRec").hidden = true;
         at = 0;
         renderReader();
       });
