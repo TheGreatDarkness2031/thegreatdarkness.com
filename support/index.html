@@ -254,6 +254,11 @@ body { padding: 10px 12px 12px; }
     return "GN-" + (pass.no < 10 ? "0" : "") + pass.no;
   }
   function guestTicket(g) {
+    // Automatic tickets from the System Log (Apps Script SystemTickets.js, 2026-12-01).
+    if (g.b === "SYSTEM") {
+      return { id: g.id, o: g.o, by: "SYSTEM LOG // AUTOMATED", byId: "", loc: g.l || "SYSTEM", cat: g.c, p: "P3",
+        t: g.h ? "(SUBJECT WITHHELD)" : g.s, d: g.d || "", to: "", st: "OPEN", log: [[g.o, "SYSTEM", "Ticket opened automatically from the System Log."]], guest: true, auto: true };
+    }
     return { id: g.id, o: g.o, by: "GUEST // " + g.b, byId: "", loc: "PUBLIC ACCESS NODE", cat: g.c, p: "P4",
       t: g.h ? "(SUBJECT WITHHELD)" : g.s, d: "", to: "", st: "OPEN", log: [[g.o, g.b, "Ticket opened."]], guest: true };
   }
@@ -483,7 +488,7 @@ body { padding: 10px 12px 12px; }
       if (t.dup) { field("DUPLICATE OF", link("?t=" + t.dup, t.dup), true); }
       s.appendChild(f);
       s.appendChild(el("div", "ttl", t.t));
-      if (!t.guest) s.appendChild(el("div", "desc", t.d));
+      if (!t.guest || t.auto) s.appendChild(el("div", "desc", t.d));
       else {
         var mine = readMine().filter(function (m) { return m.id === t.id; })[0];
         if (mine && mine.d) s.appendChild(el("div", "desc", mine.d));
