@@ -80,8 +80,9 @@ export function soundTrack(seconds, events) {
     else if (ev.kind === "clock") add(ev.at, 0.02, (t) => 0.12 * rnd() * Math.exp(-t * 400));
     else add(ev.at, D, ping);
   }
-  // fade in / out
-  for (let i = 0; i < n; i++) a[i] *= Math.min(1, i / (RATE * 0.4), (n - i) / (RATE * 0.6));
+  // fade out (and a 50 ms start so the first frame has no click; no fade from
+  // silence or black since 2026-12-02: the first second is the hook)
+  for (let i = 0; i < n; i++) a[i] *= Math.min(1, i / (RATE * 0.05), (n - i) / (RATE * 0.6));
   const buf = Buffer.alloc(44 + n * 2);
   buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVE", 8); buf.write("fmt ", 12);
   buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(RATE, 24);
@@ -91,21 +92,26 @@ export function soundTrack(seconds, events) {
 }
 
 // ---------------------------------------------------------------- caption
-// Hook at the top (two lines) and the address at the bottom, on every frame.
-async function caption(page, top, sub) {
-  await page.evaluate(([top, sub]) => {
+// The hook, big, on every frame from the first (2026-12-02: the first posted
+// clip lost most viewers at 0:01; the old 17px strip sat under TikTok's own
+// "Following | For You" bar and the address under its caption). The box sits
+// in the app's safe area: below the top bar (~64 of 640 px), clear of the
+// right-hand buttons, with the address inside it instead of at the bottom.
+// at: px from the top of the 640 px page (default 84: TikTok's "Following | For You"
+// bar covers the top ~10%, checked in TikTok Studio's preview 2026-12-02).
+async function caption(page, top, sub, at) {
+  await page.evaluate(([top, sub, at]) => {
     const old = document.getElementById("oerClipCap"); if (old) old.remove();
     const d = document.createElement("div");
     d.id = "oerClipCap";
     d.innerHTML =
-      '<div style="position:fixed;left:0;right:0;top:0;z-index:2147483646;background:rgba(0,0,0,.88);border-bottom:1px solid #1f7a1f;' +
-      'padding:9px 10px 8px;text-align:center;font-family:Courier New,monospace;pointer-events:none">' +
-      '<div style="color:#fff;font-size:17px;font-weight:bold;letter-spacing:1px;line-height:1.25">' + top + '</div>' +
-      '<div style="color:#33ff33;font-size:12px;letter-spacing:2px;margin-top:4px">' + sub + '</div></div>' +
-      '<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483646;background:rgba(0,0,0,.88);border-top:1px solid #1f7a1f;' +
-      'padding:6px 0;text-align:center;font-family:Courier New,monospace;color:#33ff33;font-size:13px;letter-spacing:2px;pointer-events:none">THEGREATDARKNESS.COM</div>';
+      '<div style="position:fixed;left:8px;right:44px;top:' + at + 'px;z-index:2147483646;background:rgba(0,0,0,.9);border:2px solid #33ff33;' +
+      'padding:10px 8px 8px;text-align:center;font-family:Courier New,monospace;pointer-events:none;box-shadow:0 0 18px rgba(51,255,51,.35)">' +
+      '<div style="color:#fff;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.12;text-shadow:0 0 6px rgba(255,255,255,.35)">' + top + '</div>' +
+      '<div style="color:#33ff33;font-size:12px;font-weight:bold;letter-spacing:1px;margin-top:7px">' + sub + '</div>' +
+      '<div style="color:#9f9;font-size:11px;letter-spacing:2px;margin-top:4px">THEGREATDARKNESS.COM</div></div>';
     document.body.appendChild(d);
-  }, [top, sub]);
+  }, [top, sub, at || 84]);
 }
 
 // The NEXUS terminal, logged in as guest off camera on an empty screen.
@@ -204,11 +210,34 @@ const SCENES = {
       const pick = list[Math.min(list.length - 1, Math.max(0, (opts.n || 1) - 1))];
       const day = facilityDay(new Date()).text;
       const plain = pick ? plainTitle(pick.title) : null;
-      const hook = plain ? plain.title : "THIS RADAR SHOWS REAL EVENTS.";
-      const sub = "REAL CONTACT // " + day;
-      await caption(page, hook, sub);
+      const monName = plain ? plain.title.split("//")[0].trim() : "";
+      const level = plain ? (plain.title.split("//")[1] || "").trim() : "";
+      const hook = plain ? "REAL " + monName + "<br>ALERT." : "THIS RADAR SHOWS<br>REAL EVENTS.";
+      const sub = (level ? "LEVEL " + level + " // " : "REAL CONTACT // ") + day;
+      // The hook under the scope (over the sources list), so the scope and
+      // the ringed dot stay clear; still above TikTok's caption area.
+      const under = await page.evaluate(() => {
+        // The "SCANNING // n CONTACTS" bar just under the scope (~403 of 640).
+        const bar = document.querySelector(".radar-status");
+        return bar ? Math.round(bar.getBoundingClientRect().top) : 0;
+      });
+      // Bottom of the box stays above TikTok's caption area (~500 of 640).
+      await caption(page, hook, sub, under > 200 && under < 420 ? under : 84);
+      // A ring on the chosen dot from the first frame, so the eye has a target
+      // before the card opens (the card opened at 4.2 s before 2026-12-02).
+      if (pick) await page.evaluate((i) => {
+        const c = document.querySelectorAll(".radar-contact")[i];
+        if (!c) return;
+        const r = c.getBoundingClientRect();
+        const ring = document.createElement("div");
+        ring.id = "oerClipRing";
+        ring.style.cssText = "position:fixed;z-index:2147483645;pointer-events:none;border:3px solid #ff3b3b;border-radius:50%;" +
+          "box-shadow:0 0 12px #ff3b3b;left:" + (r.left + r.width / 2 - 22) + "px;top:" + (r.top + r.height / 2 - 22) + "px;width:44px;height:44px";
+        ring.animate([{ transform: "scale(1.6)", opacity: 0.2 }, { transform: "scale(1)", opacity: 1 }], { duration: 700, iterations: Infinity, direction: "alternate" });
+        document.body.appendChild(ring);
+      }, pick.i);
       await sleep(600);
-      await hold(4.2);
+      await hold(1.0);
       const opened = pick && await page.evaluate((i) => {
         const c = document.querySelectorAll(".radar-contact")[i];
         if (!c) return false;
@@ -216,8 +245,9 @@ const SCENES = {
         c.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
         return true;
       }, pick.i);
+      await page.evaluate(() => { const ring = document.getElementById("oerClipRing"); if (ring) ring.remove(); });
       if (opened) mark("open");
-      await hold(3.6);
+      await hold(4.0);
       await page.evaluate(() => {
         const x = document.querySelector("#radarDetail .radar-detail-close");
         if (x) x.click(); else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -380,7 +410,7 @@ const SCENES = {
       const sub = "NEXUS // /ARCHIVE/2031 // SEALED";
       await terminalReady(page, hook, sub);
       const type = typist(page, hold, mark);
-      await hold(0.4);
+      await hold(0.1);
       await type("cd /archive", 0.6);
       await type("ls -l", 1.6);
       await type("cd 2031", 3.2);
@@ -394,7 +424,7 @@ const SCENES = {
       const sub = "NEXUS // GUEST ACCESS OPEN";
       await terminalReady(page, hook, sub);
       const type = typist(page, hold, mark);
-      await hold(0.4);
+      await hold(0.1);
       await type("uptime", 1.8);
       await type("date", 1.4);
       await type("ps", 1.6);
@@ -508,7 +538,7 @@ async function record(browser, scene, opts, mp4) {
   const wav = path.join(tmp, "sound.wav");
   fs.writeFileSync(wav, soundTrack(seconds, events));
   run(ffmpegPath(), ["-y", "-framerate", String(FPS), "-i", path.join(tmp, "f%05d.jpg"), "-i", wav,
-    "-vf", "scale=" + VIDEO.width + ":" + VIDEO.height + ":force_original_aspect_ratio=decrease:flags=lanczos,pad=" + VIDEO.width + ":" + VIDEO.height + ":(ow-iw)/2:(oh-ih)/2:black,fps=" + FPS + ",fade=t=in:st=0:d=0.35,fade=t=out:st=" + Math.max(0, seconds - 0.45).toFixed(2) + ":d=0.45,format=yuv420p",
+    "-vf", "scale=" + VIDEO.width + ":" + VIDEO.height + ":force_original_aspect_ratio=decrease:flags=lanczos,pad=" + VIDEO.width + ":" + VIDEO.height + ":(ow-iw)/2:(oh-ih)/2:black,fps=" + FPS + ",fade=t=out:st=" + Math.max(0, seconds - 0.45).toFixed(2) + ":d=0.45,format=yuv420p",
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-c:a", "aac", "-b:a", "128k", "-t", seconds.toFixed(3), "-movflags", "+faststart", mp4]);
   fs.rmSync(tmp, { recursive: true, force: true });
   return Object.assign({ scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: n }, info);
