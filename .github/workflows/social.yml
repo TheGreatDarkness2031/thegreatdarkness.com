@@ -1,0 +1,127 @@
+# OER SOCIAL CLIPS (2026-12-02, owner: "build the weekly job. have it run
+# Monday morning while I'm doing my youtube weekly work"; "my goal wasn't for
+# this to be a daily management thing"; "the data is Monday 00:00 through
+# Sunday 23:59 just like the youtube weekly recap"; "Monday starts with a
+# very short weekly recap. the map with the weekly counts"). Every Monday
+# early: one short 9:16 clip per posting day, Monday through Sunday, made
+# from the facility week that just ended by recap/build/clips.mjs --recap
+# (plan in clips.mjs: week map, radar, busiest day's map, evergreen, radar,
+# second-busiest day's map, countdown), filed as the GitHub Release
+# social-<first>_<sunday> with POSTING.txt (day + caption).
+# Apps Script (SocialClips.js) copies the release into Google Drive
+# (TGD_Social/<first>_<last>) and emails the posting list; the owner
+# schedules them on TikTok / Shorts / Reels in one sitting. Never posts.
+#
+# A set starts the day after the last filed set ends (the hand-made first
+# set ran 2026-12-03..2026-12-10), so no day gets two clips. The newest 4
+# sets are kept.
+#
+# Manual run (Actions > Social clips > Run workflow): a Monday (empty = this
+# week's Monday), optional first posting day.
+name: Social clips
+
+on:
+  schedule:
+    - cron: "20 10 * * 1"     # Monday 10:20 UTC = 04:20 / 05:20 Central (the week ended at midnight)
+    # Backup: GitHub sometimes delays or drops a scheduled run. A set
+    # already filed stops in seconds.
+    - cron: "20 13 * * 1"
+  workflow_dispatch:
+    inputs:
+      monday:
+        description: "Posting week's Monday, e.g. 2026-12-14 (empty = this week)"
+        default: ""
+      first:
+        description: "First posting day (empty = Monday, or the day after the last filed set)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+jobs:
+  clips:
+    runs-on: ubuntu-24.04    # Playwright 1.57 has no Chromium for 26.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FIRST_SET_END: "2026-12-10"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Pick the days
+        run: |
+          MONDAY="${{ github.event.inputs.monday }}"
+          FIRST="${{ github.event.inputs.first }}"
+          PREV=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -nE 's/^social-[0-9-]{10}_([0-9-]{10})$/\1/p' | sort | tail -1)
+          [ -n "$PREV" ] || PREV="$FIRST_SET_END"
+          RANGE=$(MONDAY="$MONDAY" FIRST="$FIRST" PREV="$PREV" node -e '
+            const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" })
+              .formatToParts(new Date()).map((x) => [x.type, x.value]));
+            const today = Date.UTC(+p.year, +p.month - 1, +p.day);
+            const iso = (t) => new Date(t).toISOString().slice(0, 10);
+            const day = 86400000;
+            // This week'"'"'s Monday (Central), unless one is given.
+            const monday = process.env.MONDAY ? Date.parse(process.env.MONDAY) : today - ((new Date(today).getUTCDay() + 6) % 7) * day;
+            let first = process.env.FIRST ? Date.parse(process.env.FIRST) : Math.max(monday, Date.parse(process.env.PREV) + day);
+            console.log(iso(monday) + " " + iso(first) + " " + iso(monday + 6 * day));')
+          set -- $RANGE
+          echo "MONDAY=$1" >> "$GITHUB_ENV"
+          echo "FIRST=$2" >> "$GITHUB_ENV"
+          echo "LAST=$3" >> "$GITHUB_ENV"
+          echo "TAG=social-$2_$3" >> "$GITHUB_ENV"
+          if [[ "$2" > "$3" ]]; then echo "Nothing to make: the last set already runs to $PREV."; echo "SKIP=1" >> "$GITHUB_ENV"; fi
+          echo "Week of $1: posting days $2 to $3 (last filed set ends $PREV)"
+
+      - name: Stop if this set is already filed
+        if: env.SKIP != '1'
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG already filed."; echo "SKIP=1" >> "$GITHUB_ENV"; fi
+
+      - name: Install build tools (npm)
+        if: env.SKIP != '1'
+        working-directory: recap
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Install build tools (ffmpeg, fonts)
+        if: env.SKIP != '1'
+        run: |
+          sudo apt-get update -qq
+          # Liberation Mono has Courier New's letter widths, so the site's
+          # text wraps the same as on Windows.
+          sudo apt-get install -y -qq ffmpeg fonts-liberation
+          ffmpeg -version | head -1
+
+      - name: Install build tools (Chromium)
+        if: env.SKIP != '1'
+        working-directory: recap
+        run: npx playwright install --with-deps chromium
+
+      - name: Record the clips
+        if: env.SKIP != '1'
+        env:
+          FFMPEG: ffmpeg
+        run: node recap/build/clips.mjs --recap "$MONDAY" recap/out/social "$FIRST"
+
+      - name: File the release
+        if: env.SKIP != '1'
+        run: |
+          ls -la recap/out/social
+          [ -s recap/out/social/POSTING.txt ] || { echo "::error::no POSTING.txt"; exit 1; }
+          gh release create "$TAG" recap/out/social/*.mp4 recap/out/social/POSTING.txt \
+            --title "Social clips $FIRST to $LAST" --notes "One clip a day, $FIRST to $LAST. See POSTING.txt." --latest=false
+
+      - name: Keep the newest 4 sets
+        if: env.SKIP != '1'
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^social-' | sort -r | tail -n +5 | while read -r old; do
+            echo "removing $old"
+            gh release delete "$old" --yes --cleanup-tag
+          done

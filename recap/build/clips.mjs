@@ -28,7 +28,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const RECAP = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(RECAP, "out", "clips");
-const WEEK_OUT = path.join(RECAP, "out", "tiktok");
+const WEEK_OUT_DEFAULT = path.join(RECAP, "out", "tiktok");
 const SITE = process.env.CLIP_SITE || "https://thegreatdarkness.com";
 const CSS = { width: 360, height: 640 };          // smallest phone page (bigger text) ...
 const SCALE = 3;                                   // ... recorded at 1080x1920
@@ -262,20 +262,28 @@ const SCENES = {
   // Event map: yesterday's every logged contact, a slow zoom into the worst
   // one, then its card.
   map: {
-    async run(page, { hold, mark }) {
-      const y = facilityDay(new Date(Date.now() - 86400000));
-      await page.goto(SITE + "/map/?day=" + y.iso, { waitUntil: "domcontentloaded" });
+    async run(page, { hold, mark, opts }) {
+      // opts.day = that day; opts.week = the 7 days ending that day; else yesterday.
+      const y = facilityDay(opts.day || opts.week ? new Date((opts.day || opts.week) + "T18:00:00Z") : new Date(Date.now() - (opts.back || 1) * 86400000));
+      const wk = opts.week ? facilityDay(new Date(Date.parse(opts.week + "T18:00:00Z") - 6 * 86400000)) : null;
+      await page.goto(SITE + "/map/?day=" + y.iso + (wk ? "&range=week" : ""), { waitUntil: "domcontentloaded" });
       await page.waitForSelector("#blips .blip", { timeout: 45000 });
       await sleep(2500);
       const total = await page.evaluate(() => {
         const m = /(\d[\d,]*)\s+CONTACTS/.exec(document.body.innerText);
         return m ? m[1] : "";
       });
-      const hook = (total ? total + " REAL EVENTS." : "REAL EVENTS.") + " ONE DAY.";
-      const sub = "OER // EVENT MAP // " + y.text;
+      const hook = (total ? total + " REAL EVENTS." : "REAL EVENTS.") + (wk ? " ONE WEEK." : " ONE DAY.");
+      const sub = (wk ? "EVENT MAP // " + wk.text.replace(/ [0-9]{4}$/, "") + " - " + y.text : "OER // EVENT MAP // " + y.text);
       await caption(page, hook, sub);
       await page.evaluate(() => { const w = document.getElementById("mapWrap") || document.getElementById("mapSvg"); if (w) w.scrollIntoView({ block: "center" }); window.scrollBy(0, 20); });
       await sleep(500);
+      // The week: the whole map and its counts, nothing else (owner, 2026-12-02:
+      // "the map with the weekly counts and that's it").
+      if (wk) {
+        await hold(6.5, async (k) => { if (k % 30 === 0) mark("tick"); });
+        return { hook, sub, caption: "every real event one monitoring office logged across the US, " + (wk.text + " to " + y.text).toLowerCase() + ". quakes, storms, the power grid. #arg #unfiction #map #earthquake #weather" };
+      }
       // The worst single contact on screen (ELEVATED+ first), else any single.
       const target = await page.evaluate(() => {
         const all = Array.from(document.querySelectorAll("#blips .blip"));
@@ -332,7 +340,7 @@ const SCENES = {
 
   // Personnel Office photo wall: a steady scroll past the badge photos.
   personnel: {
-    async run(page, { hold, mark }) {
+    async run(page, { hold, mark, opts }) {
       await page.goto(SITE + "/hr/?view=wall", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.querySelectorAll("img").length > 30, null, { timeout: 45000 }).catch(() => {});
       await sleep(1500);
@@ -352,6 +360,8 @@ const SCENES = {
         window.__clipScroller.scrollTop = 0;
         if (window.__clipImg) { window.__clipImg.scrollIntoView({ block: "start" }); window.scrollBy(0, -90); }
       });
+      // A different stretch of the wall each week (opts.offset px).
+      if (opts.offset) await page.evaluate((o) => { const e = window.__clipScroller; e.scrollTop = Math.min(o, Math.max(0, e.scrollHeight - e.clientHeight - 300)); }, opts.offset);
       await page.waitForFunction(() => Array.from(document.querySelectorAll("img")).slice(0, 60).every((i) => i.complete), null, { timeout: 20000 }).catch(() => {});
       await caption(page, hook, sub);
       await sleep(800);
@@ -513,16 +523,61 @@ const WEEK = [
 ];
 const TAGS = "#arg #unfiction #radar #earthquake #weather";
 
-async function week(browser, first, only) {
+// The weekly set (owner, 2026-12-02: "build the weekly job. have it run
+// Monday morning"): each day of the week has its kind of clip, so a short
+// set (the first one, after the hand-made set) keeps the same mix. Fresh
+// data on six days; Thursday rotates the evergreen clips by week number.
+//   Tue radar 1 | Wed map (yesterday) | Thu personnel / sealed / uptime
+//   Fri radar 2 | Sat map (day before) | Sun countdown | Mon radar 3
+const MAP_RPC = "https://lshgovxyhbaznshylzhq.supabase.co/rest/v1/rpc/event_map";
+const MAP_KEY = "sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-"; // public by design (reads only)
+// Midnight Central for an ISO day, as a UTC instant.
+function centralMidnight(iso) {
+  const noon = new Date(iso + "T12:00:00Z");
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hour12: false }).format(noon));
+  return new Date(noon.getTime() + (12 - h) * 3600000 - 12 * 3600000);
+}
+async function busiestDays(days) {
+  const out = [];
+  for (const iso of days) {
+    const next = new Date(Date.parse(iso + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
+    let n = 0;
+    try {
+      const r = await fetch(MAP_RPC, { method: "POST", headers: { apikey: MAP_KEY, Authorization: "Bearer " + MAP_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_from: centralMidnight(iso).toISOString(), p_to: centralMidnight(next).toISOString() }) });
+      if (r.ok) { const j = await r.json(); n = Array.isArray(j) ? j.length : (j && Array.isArray(j.contacts) ? j.contacts.length : 0); }
+    } catch (e) { n = 0; }
+    out.push({ iso, n });
+  }
+  return out.sort((a, b) => b.n - a.n || (a.iso < b.iso ? -1 : 1)).map((x) => x.iso);
+}
+
+// Old plan (Tuesday-to-Monday, live days); kept for --set runs by hand.
+function weeklyPlan(d, weekNo) {
+  switch (d.getUTCDay()) {
+    case 2: return ["radar", { n: 1 }];
+    case 3: return ["map", { back: 1 }];
+    case 4: return [["personnel", "sealed", "uptime"][weekNo % 3], { offset: (weekNo % 6) * 700 }];
+    case 5: return ["radar", { n: 2 }];
+    case 6: return ["map", { back: 2 }];
+    case 0: return ["countdown"];
+    default: return ["radar", { n: 3 }];
+  }
+}
+
+// days: [{ date, scene, opts }] -> clips + POSTING.txt / .json in dir.
+async function week(browser, first, only, days, dir) {
+  const WEEK_OUT = dir || WEEK_OUT_DEFAULT;
   fs.mkdirSync(WEEK_OUT, { recursive: true });
+  const plan = days || WEEK.map((w, i) => ({ date: new Date(first.getTime() + i * 86400000), scene: w[0], opts: w[1] }));
   const listFile = path.join(WEEK_OUT, "POSTING.json");
   let posts = {};
   try { posts = JSON.parse(fs.readFileSync(listFile, "utf8")); } catch (e) { posts = {}; }
-  for (let i = 0; i < WEEK.length; i++) {
+  for (let i = 0; i < plan.length; i++) {
     if (only && only.indexOf(i + 1) === -1) continue;
-    const [scene, opts] = WEEK[i];
-    const d = new Date(first.getTime() + i * 86400000);
-    const tag = scene.toUpperCase() + (opts && opts.n ? "-" + opts.n : "");
+    const { scene, opts } = plan[i];
+    const d = plan[i].date;
+    const tag = scene.toUpperCase() + (opts && opts.tag ? "-" + opts.tag : opts && opts.n ? "-" + opts.n : "");
     const name = String(i + 1).padStart(2, "0") + "-" + DAYS[d.getUTCDay()] + "-" + MONTHS[d.getUTCMonth()] + String(d.getUTCDate()).padStart(2, "0") + "-" + tag + ".mp4";
     for (const f of fs.readdirSync(WEEK_OUT)) if (f.startsWith(String(i + 1).padStart(2, "0") + "-") && f !== name) fs.rmSync(path.join(WEEK_OUT, f));
     const r = await record(browser, scene, opts, path.join(WEEK_OUT, name));
@@ -531,7 +586,7 @@ async function week(browser, first, only) {
     posts[String(i + 1)] = { name, post: DAYS[d.getUTCDay()] + " " + String(d.getUTCDate()).padStart(2, "0") + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(), hook: r.hook.replace(/<br>/g, " ") + " / " + r.sub, caption: cap, seconds: r.seconds };
     fs.writeFileSync(listFile, JSON.stringify(posts, null, 1));
   }
-  const lines = ["OER // TIKTOK POSTING LIST", "One video a day, in number order. Upload in TikTok Studio (tiktok.com/tiktokstudio/upload);", "it can schedule each post up to 10 days ahead. Copy the caption line as the video's description.", ""];
+  const lines = ["OER // SOCIAL CLIPS POSTING LIST", "One video a day, in number order. Same file on TikTok (TikTok Studio, schedules up to 10 days ahead),", "YouTube Shorts (YouTube Studio, schedule) and Instagram Reels (the app's schedule option).", "Copy the caption line as the description.", ""];
   Object.keys(posts).sort((a, b) => a - b).forEach((k) => {
     const p = posts[k];
     lines.push(p.name, "  Post on:   " + p.post, "  On screen: " + p.hook, "  Caption:   " + p.caption, "");
@@ -543,7 +598,43 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
   const args = process.argv.slice(2);
   const browser = await chromium.launch(process.env.RECAP_BROWSER ? { channel: process.env.RECAP_BROWSER } : {});
   try {
-    if (args[0] === "--week") {
+    if (args[0] === "--recap") {
+      // --recap MONDAY [OUTDIR] [FROM]: posting days MONDAY..Sunday (or FROM..Sunday),
+      // built from the finished facility week before MONDAY (Mon 00:00 - Sun 23:59 Central),
+      // like the weekly YouTube summary (owner, 2026-12-02).
+      //   Mon week map + counts | Tue radar 1 | Wed busiest day's map | Thu evergreen
+      //   Fri radar 2 | Sat second-busiest day's map | Sun countdown
+      // The radar clips show the contacts on the scope when the set is built.
+      const mon = Date.parse(args[1] + "T12:00:00Z");
+      if (!mon || new Date(mon).getUTCDay() !== 1) throw new Error("--recap needs a Monday, got " + args[1]);
+      const iso = (t) => new Date(t).toISOString().slice(0, 10);
+      const prev = [];
+      for (let i = 7; i >= 1; i--) prev.push(iso(mon - i * 86400000));
+      const busy = await busiestDays(prev);
+      const weekNo = Math.floor(mon / (7 * 86400000));
+      const plan = [
+        ["map", { week: prev[6] }], ["radar", { n: 1 }], ["map", { day: busy[0] }],
+        [["personnel", "sealed", "uptime"][weekNo % 3], { offset: (weekNo % 6) * 700 }],
+        ["radar", { n: 2 }], ["map", { day: busy[1] }], ["countdown"]
+      ];
+      const from = args[3] ? Date.parse(args[3] + "T12:00:00Z") : mon;
+      const days = [];
+      plan.forEach((w, i) => { const t = mon + i * 86400000; if (t >= from) days.push({ date: new Date(t), scene: w[0], opts: Object.assign({}, w[1] || {}, w[0] === "map" && w[1] && w[1].week ? { tag: "WEEK" } : {}) }); });
+      console.log("week " + prev[0] + " to " + prev[6] + ", busiest " + busy.slice(0, 2).join(", "));
+      await week(browser, new Date(mon), null, days, args[2] ? path.resolve(args[2]) : null);
+    } else if (args[0] === "--set") {
+      // --set FIRST LAST [OUTDIR]: the weekly plan for each day FIRST..LAST.
+      const a = new Date(args[1] + "T12:00:00Z"), b = new Date(args[2] + "T12:00:00Z");
+      if (!(a <= b) || (b - a) / 86400000 > 13) throw new Error("bad range " + args[1] + " " + args[2]);
+      const weekNo = Math.floor(a.getTime() / (7 * 86400000));
+      const days = [];
+      for (let t = a.getTime(); t <= b.getTime(); t += 86400000) {
+        const d = new Date(t);
+        const [scene, opts] = weeklyPlan(d, weekNo);
+        days.push({ date: d, scene, opts: opts || {} });
+      }
+      await week(browser, a, null, days, args[3] ? path.resolve(args[3]) : null);
+    } else if (args[0] === "--week") {
       // --week [first day] [only n,n,...]
       const first = args[1] && /^\d{4}-\d\d-\d\d$/.test(args[1]) ? new Date(args[1] + "T12:00:00Z") : new Date(Date.parse(facilityDay(new Date()).iso + "T12:00:00Z") + 86400000);
       const only = args.find((a) => /^\d+(,\d+)*$/.test(a));
