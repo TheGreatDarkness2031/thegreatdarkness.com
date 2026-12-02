@@ -123,72 +123,94 @@ const SCENES = {
     }
   },
 
-  async terminal(page, mark, now) {
-    await page.goto(SITE + "/terminal/", { waitUntil: "domcontentloaded" });
-    const input = page.locator("input").first();
-    await input.waitFor({ timeout: 30000 });
-    // Bigger screen text, the screen filling the space under the caption.
-    await page.addStyleTag({ content: ".oer-term-screen{height:calc(100vh - 150px)!important;font-size:15px!important;line-height:1.35!important}" });
-    await caption(page, "UPTIME: 30 YEARS.", "NEXUS // GUEST ACCESS OPEN");
-    await sleep(800);
-    await input.click();
-    const type = async (text, pause, quiet) => {
-      for (const ch of text) {
-        await page.keyboard.type(ch);
-        if (!quiet) mark("key");
-        await sleep(quiet ? 20 : 60 + Math.floor(Math.random() * 80));
-      }
-      await sleep(quiet ? 50 : 180);
-      await page.keyboard.press("Enter");
-      if (!quiet) mark("enter");
-      await sleep(pause);
-    };
-    // Log in as guest off camera (a fresh browser starts at the login
-    // prompt), then start from an empty screen.
-    await type("guest", 1500, true);
-    await type("clear", 400, true);
-    await page.evaluate(() => { const s = document.querySelector(".oer-term-screen"); if (s) s.scrollIntoView({ block: "center" }); });
-    await sleep(400);
-    const start = now();
-    await type("uptime", 1500);
-    await type("ps", 1600);
-    await type("date", 1400);
-    await type("whoami", 1300);
-    await type("clear", 700);
-    return { start, end: now() };
+  // Frame-stepped like the radar (owner, 2026-12-02: "redo the terminal and
+  // records clips the same way"): each key is a frame step, the cursor blink
+  // moves with the clip clock.
+  terminal: {
+    stepped: true,
+    async run(page, { hold, mark }) {
+      await page.goto(SITE + "/terminal/", { waitUntil: "domcontentloaded" });
+      const input = page.locator("input").first();
+      await input.waitFor({ timeout: 30000 });
+      // Bigger screen text, the screen filling the space under the caption.
+      await page.addStyleTag({ content: ".oer-term-screen{height:calc(100vh - 150px)!important;font-size:15px!important;line-height:1.35!important}" });
+      await caption(page, "UPTIME: 30 YEARS.", "NEXUS // GUEST ACCESS OPEN");
+      await sleep(800);
+      await input.click();
+      // Log in as guest off camera (a fresh browser starts at the login
+      // prompt), then start from an empty screen.
+      const quiet = async (text, wait) => { await page.keyboard.type(text, { delay: 20 }); await page.keyboard.press("Enter"); await sleep(wait); };
+      await quiet("guest", 1500);
+      await quiet("clear", 400);
+      await page.evaluate(() => { const s = document.querySelector(".oer-term-screen"); if (s) s.scrollIntoView({ block: "center" }); });
+      await sleep(400);
+      // Seeded key timing: the same rhythm every run.
+      let seed = 11;
+      const gap = () => 0.06 + ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 80) / 1000;
+      const type = async (text, pause) => {
+        for (const ch of text) {
+          await page.keyboard.type(ch);
+          mark("key");
+          await hold(gap());
+        }
+        await hold(0.18);
+        await page.keyboard.press("Enter");
+        mark("enter");
+        await sleep(150);  // the answer is printed before the next frame
+        await hold(pause);
+      };
+      await hold(0.4);
+      await type("uptime", 1.5);
+      await type("ps", 1.6);
+      await type("date", 1.4);
+      await type("whoami", 1.3);
+      await type("clear", 0.7);
+    }
   },
 
-  async records(page, mark, now) {
-    await page.goto(SITE + "/watch/?year=1998&date=1998-07-01", { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => { const l = document.getElementById("recordList"); return l && l.children.length > 5; }, null, { timeout: 45000 }).catch(() => {});
-    await caption(page, "01 JULY 1998. THE FIRST WATCH.", "OER // WATCH LOG // RECORD COPY");
-    await page.evaluate(() => { const l = document.getElementById("recordList"); if (l) { l.scrollIntoView({ block: "start" }); window.scrollBy(0, -70); l.scrollTop = 60; } });
-    await sleep(1200);
-    const start = now();
-    // Already moving: a slow scroll, a tick per step.
-    for (let i = 0; i < 9; i++) {
-      await page.evaluate(() => { const l = document.getElementById("recordList"); if (l) l.scrollBy({ top: 46, behavior: "smooth" }); });
-      mark("tick");
-      await sleep(330);
+  // Frame-stepped: the scroll is moved a few pixels each frame (the browser's
+  // own smooth scroll runs on real time and would jump).
+  records: {
+    stepped: true,
+    async run(page, { hold, mark }) {
+      await page.goto(SITE + "/watch/?year=1998&date=1998-07-01", { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => { const l = document.getElementById("recordList"); return l && l.children.length > 5; }, null, { timeout: 45000 }).catch(() => {});
+      await caption(page, "01 JULY 1998. THE FIRST WATCH.", "OER // WATCH LOG // RECORD COPY");
+      await page.evaluate(() => { const l = document.getElementById("recordList"); if (l) { l.scrollIntoView({ block: "start" }); window.scrollBy(0, -70); l.scrollTop = 60; } });
+      await sleep(1200);
+      // Already moving: a steady slow scroll, a tick every third of a second.
+      const PX = 4.6;
+      await hold(3.0, async (k) => {
+        await page.evaluate((px) => { const l = document.getElementById("recordList"); if (l) l.scrollTop += px; }, PX);
+        if (k % 10 === 0) mark("tick");
+      });
+      await hold(0.4);
+      // Open one record with its own [ DETAILS ] button (never a name link).
+      const opened = await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll("#recordList .details-button")).filter((b) => { const r = b.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 60; });
+        const b = btns[Math.floor(btns.length / 2)];
+        if (!b) return false;
+        b.click();
+        return true;
+      });
+      if (opened) mark("open");
+      await sleep(300);
+      await hold(0.7);
+      // Bring the details into view over half a second, if they are below.
+      const need = await page.evaluate(() => { const d = document.getElementById("selectedDetailsBody"); if (!d) return 0; const top = d.getBoundingClientRect().top; return top > innerHeight - 80 ? top - 80 : 0; });
+      if (need > 0) {
+        const steps = 15;
+        await hold(steps / 30, async (k) => {
+          const e = (x) => x * x * (3 - 2 * x);
+          await page.evaluate((dy) => window.scrollBy(0, dy), need * (e((k + 1) / steps) - e(k / steps)));
+        });
+      }
+      await hold(4.0);
     }
-    await sleep(400);
-    // Open one record with its own [ DETAILS ] button (never a name link).
-    const opened = await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll("#recordList .details-button")).filter((b) => { const r = b.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 60; });
-      const b = btns[Math.floor(btns.length / 2)];
-      if (!b) return false;
-      b.click();
-      return true;
-    });
-    if (opened) mark("open");
-    await sleep(700);
-    await page.evaluate(() => { const d = document.getElementById("selectedDetailsBody"); if (d && d.getBoundingClientRect().top > innerHeight - 80) { d.scrollIntoView({ behavior: "smooth", block: "start" }); window.scrollBy(0, -80); } });
-    await sleep(4200);
-    return { start, end: now() };
   }
 };
 
-// Frame-stepped capture (radar): every page animation is paused and moved on
+// Frame-stepped capture (every scene since 2026-12-02): every page animation is paused and moved on
 // exactly 1/30 s per frame, and each frame is a screenshot, so the motion is
 // even however slow the capture is. Returns the sweep's angle (degrees
 // clockwise from 12 o'clock) and each contact's angle, for the pings.
@@ -227,9 +249,11 @@ async function recordStepped(page, cdp, tmp, scene) {
   const events = [];
   const now = () => n / FPS;
   const mark = (kind) => events.push({ kind, at: now() });
-  const hold = async (seconds) => {
+  // onFrame(k): moves the page on (a scroll step) before frame k is taken.
+  const hold = async (seconds, onFrame) => {
     const count = Math.round(seconds * FPS);
     for (let k = 0; k < count; k++) {
+      if (onFrame) await onFrame(k, count);
       const st = await page.evaluate(stepPage, 1000 / FPS);
       // A ping each time the sweep passes a contact.
       if (st.angle !== null && last !== null) {
