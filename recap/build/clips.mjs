@@ -93,40 +93,34 @@ async function caption(page, top, sub) {
 // fades in from black and out to black, so its end runs into its start when
 // TikTok loops it. mark(kind) notes a sound at the current moment.
 const SCENES = {
-  async radar(page, mark, now) {
-    await page.goto(SITE + "/radar/", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".radar-contact", { timeout: 45000 }).catch(() => {});
-    await caption(page, "THIS RADAR SHOWS REAL EVENTS.", "QUAKES // STORMS // POWER GRID");
-    await sleep(1200);
-    const start = now();
-    mark("ping");
-    const count = await page.locator(".radar-contact").count();
-    await sleep(300);
-    for (let i = 0; i < Math.min(count, 5); i++) { mark("blip"); await sleep(180); }
-    await sleep(900);
-    // The biggest stack's card, right away.
-    const opened = await page.evaluate(() => {
-      const list = Array.from(document.querySelectorAll(".radar-contact"));
-      const pick = list.sort((a, b) => (parseFloat(b.style.width) || 0) - (parseFloat(a.style.width) || 0))[0];
-      if (!pick) return false;
-      pick.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      return true;
-    });
-    if (opened) mark("open");
-    await sleep(1500); mark("ping");
-    await sleep(1500); mark("ping");
-    await sleep(1500);
-    // Close it: the scope looks as it did at the start, ready for the loop.
-    const closed = await page.evaluate(() => {
-      const x = Array.from(document.querySelectorAll("button")).find((b) => /^\s*X\s*$/.test(b.textContent) && b.offsetParent);
-      if (x) { x.click(); return true; }
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      return false;
-    });
-    mark("tick");
-    await sleep(600); mark("ping");
-    await sleep(1400);
-    return { start, end: now() };
+  // Frame-stepped (owner, 2026-12-02: "choppy ... start with it spinning,
+  // then open a contact card"): the sweep turns from the first frame, a ping
+  // each time it passes a contact, then the biggest stack's card opens, then
+  // closes, and the scope spins on into the loop.
+  radar: {
+    stepped: true,
+    async run(page, { hold, mark }) {
+      await page.goto(SITE + "/radar/", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".radar-contact", { timeout: 45000 }).catch(() => {});
+      await caption(page, "THIS RADAR SHOWS REAL EVENTS.", "QUAKES // STORMS // POWER GRID");
+      await sleep(2500);
+      await hold(4.2);
+      const opened = await page.evaluate(() => {
+        const list = Array.from(document.querySelectorAll(".radar-contact"));
+        const pick = list.sort((a, b) => (parseFloat(b.style.width) || 0) - (parseFloat(a.style.width) || 0))[0];
+        if (!pick) return false;
+        pick.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        return true;
+      });
+      if (opened) mark("open");
+      await hold(3.6);
+      await page.evaluate(() => {
+        const x = Array.from(document.querySelectorAll("button")).find((b) => /^\s*X\s*$/.test(b.textContent) && b.offsetParent);
+        if (x) x.click(); else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      mark("tick");
+      await hold(2.2);
+    }
   },
 
   async terminal(page, mark, now) {
@@ -194,6 +188,66 @@ const SCENES = {
   }
 };
 
+// Frame-stepped capture (radar): every page animation is paused and moved on
+// exactly 1/30 s per frame, and each frame is a screenshot, so the motion is
+// even however slow the capture is. Returns the sweep's angle (degrees
+// clockwise from 12 o'clock) and each contact's angle, for the pings.
+function stepPage(ms) {
+  const w = window;
+  if (w.__clipT === undefined) w.__clipT = 0;
+  for (const a of document.getAnimations()) {
+    if (a.__from === undefined) { a.__from = w.__clipT; a.__base = Number(a.currentTime) || 0; a.pause(); }
+    a.currentTime = a.__base + (w.__clipT - a.__from);
+  }
+  w.__clipT += ms;
+  const sweep = document.querySelector(".radar-sweep");
+  let angle = null;
+  const contacts = [];
+  if (sweep) {
+    const an = sweep.getAnimations()[0];
+    if (an) {
+      const dur = Number(an.effect.getComputedTiming().duration) || 8000;
+      angle = ((Number(an.currentTime) || 0) % dur) / dur * 360;
+    }
+    const box = sweep.parentElement.getBoundingClientRect();
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    for (const c of document.querySelectorAll(".radar-contact")) {
+      const r = c.getBoundingClientRect();
+      if (!r.width) continue;
+      const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+      contacts.push((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360);
+    }
+  }
+  return { angle, contacts };
+}
+
+async function recordStepped(page, cdp, tmp, scene) {
+  const FPS = 30;
+  let n = 0, last = null;
+  const events = [];
+  const now = () => n / FPS;
+  const mark = (kind) => events.push({ kind, at: now() });
+  const hold = async (seconds) => {
+    const count = Math.round(seconds * FPS);
+    for (let k = 0; k < count; k++) {
+      const st = await page.evaluate(stepPage, 1000 / FPS);
+      // A ping each time the sweep passes a contact.
+      if (st.angle !== null && last !== null) {
+        const from = last, to = st.angle >= last ? st.angle : st.angle + 360;
+        for (const c of st.contacts) {
+          if ((c > from && c <= to) || (c + 360 > from && c + 360 <= to)) { mark("ping"); break; }
+        }
+      }
+      if (st.angle !== null) last = st.angle;
+      const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92 });
+      fs.writeFileSync(path.join(tmp, "f" + String(n).padStart(5, "0") + ".jpg"), Buffer.from(shot.data, "base64"));
+      n++;
+    }
+  };
+  await SCENES[scene].run(page, { hold, mark });
+  return { seconds: n / FPS, events, frames: n };
+}
+
 async function record(browser, scene) {
   const tmp = path.join(OUT, ".tmp-" + scene);
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -202,51 +256,59 @@ async function record(browser, scene) {
   // Skip the entry notice and the connecting screen, like a returning visitor.
   await ctx.addInitScript(() => { try { sessionStorage.setItem("oerSessionOpen", "1"); } catch (e) {} });
   const page = await ctx.newPage();
-  const t0 = Date.now();
-  const now = () => (Date.now() - t0) / 1000;
-  const events = [];
-  const mark = (kind) => events.push({ kind, at: now() });
-
-  // Chromium's own screen capture: a frame each time the page changes.
-  const frames = [];
   const cdp = await ctx.newCDPSession(page);
-  cdp.on("Page.screencastFrame", (f) => {
-    const file = path.join(tmp, "f" + String(frames.length).padStart(5, "0") + ".jpg");
-    fs.writeFileSync(file, Buffer.from(f.data, "base64"));
-    frames.push({ file, at: now() });
-    cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
-  });
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: VIDEO.width, maxHeight: VIDEO.height, everyNthFrame: 1 });
+  let seconds, events, frameCount, input;
 
-  const { start, end } = await SCENES[scene](page, mark, now);
-  await cdp.send("Page.stopScreencast").catch(() => {});
-  await ctx.close();
+  if (SCENES[scene].stepped) {
+    const r = await recordStepped(page, cdp, tmp, scene);
+    await ctx.close();
+    seconds = r.seconds; events = r.events; frameCount = r.frames;
+    input = ["-framerate", "30", "-i", path.join(tmp, "f%05d.jpg")];
+  } else {
+    const t0 = Date.now();
+    const now = () => (Date.now() - t0) / 1000;
+    const marks = [];
+    const mark = (kind) => marks.push({ kind, at: now() });
+    // Chromium's own screen capture: a frame each time the page changes.
+    const frames = [];
+    cdp.on("Page.screencastFrame", (f) => {
+      const file = path.join(tmp, "f" + String(frames.length).padStart(5, "0") + ".jpg");
+      fs.writeFileSync(file, Buffer.from(f.data, "base64"));
+      frames.push({ file, at: now() });
+      cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: VIDEO.width, maxHeight: VIDEO.height, everyNthFrame: 1 });
+    const { start, end } = await SCENES[scene](page, mark, now);
+    await cdp.send("Page.stopScreencast").catch(() => {});
+    await ctx.close();
+    // Frames from the start mark on; the one showing at the start begins the clip.
+    let first = 0;
+    frames.forEach((f, i) => { if (f.at <= start) first = i; });
+    const use = frames.slice(first);
+    if (!use.length) throw new Error(scene + ": no frames captured");
+    const lines = [];
+    use.forEach((f, i) => {
+      const from = Math.max(f.at, start);
+      const to = i + 1 < use.length ? use[i + 1].at : end;
+      lines.push("file '" + f.file.split(path.sep).join("/") + "'", "duration " + Math.max(0.001, to - from).toFixed(3));
+    });
+    lines.push("file '" + use[use.length - 1].file.split(path.sep).join("/") + "'");
+    const list = path.join(tmp, "frames.txt");
+    fs.writeFileSync(list, lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
+    seconds = end - start; frameCount = use.length;
+    events = marks.map((e) => ({ kind: e.kind, at: e.at - start }));
+    input = ["-f", "concat", "-safe", "0", "-i", list];
+  }
 
-  // Frames from the start mark on; the one showing at the start begins the clip.
-  let first = 0;
-  frames.forEach((f, i) => { if (f.at <= start) first = i; });
-  const use = frames.slice(first);
-  if (!use.length) throw new Error(scene + ": no frames captured");
-  const lines = [];
-  use.forEach((f, i) => {
-    const from = Math.max(f.at, start);
-    const to = i + 1 < use.length ? use[i + 1].at : end;
-    lines.push("file '" + f.file.split(path.sep).join("/") + "'", "duration " + Math.max(0.001, to - from).toFixed(3));
-  });
-  lines.push("file '" + use[use.length - 1].file.split(path.sep).join("/") + "'");
-  const list = path.join(tmp, "frames.txt");
-  fs.writeFileSync(list, lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
-
-  const seconds = end - start;
   const wav = path.join(tmp, "sound.wav");
-  fs.writeFileSync(wav, soundTrack(seconds, events.map((e) => ({ kind: e.kind, at: e.at - start }))));
+  fs.writeFileSync(wav, soundTrack(seconds, events));
   const day = new Date().toISOString().slice(0, 10);
   const mp4 = path.join(OUT, "OER-CLIP-" + scene.toUpperCase() + "-" + day + ".mp4");
-  run(ffmpegPath(), ["-y", "-f", "concat", "-safe", "0", "-i", list, "-i", wav,
+  run(ffmpegPath(), ["-y", ...input, "-i", wav,
     "-vf", "scale=" + VIDEO.width + ":" + VIDEO.height + ":force_original_aspect_ratio=decrease:flags=lanczos,pad=" + VIDEO.width + ":" + VIDEO.height + ":(ow-iw)/2:(oh-ih)/2:black,fps=30,fade=t=in:st=0:d=0.35,fade=t=out:st=" + Math.max(0, seconds - 0.45).toFixed(2) + ":d=0.45,format=yuv420p",
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-c:a", "aac", "-b:a", "128k", "-t", seconds.toFixed(3), "-movflags", "+faststart", mp4]);
   fs.rmSync(tmp, { recursive: true, force: true });
-  return { scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: use.length };
+  return { scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: frameCount };
 }
 
 if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || process.argv[1].endsWith("clips.mjs")) {
