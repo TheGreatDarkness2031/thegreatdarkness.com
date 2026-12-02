@@ -256,8 +256,15 @@ body { padding: 10px 12px 12px; }
   function guestTicket(g) {
     // Automatic tickets from the System Log (Apps Script SystemTickets.js, 2026-12-01).
     if (g.b === "SYSTEM") {
-      return { id: g.id, o: g.o, by: "SYSTEM LOG // AUTOMATED", byId: "", loc: g.l || "SYSTEM", cat: g.c, p: "P3",
+      var auto = { id: g.id, o: g.o, by: "SYSTEM LOG // AUTOMATED", byId: "", loc: g.l || "SYSTEM", cat: g.c, p: "P3",
         t: g.h ? "(SUBJECT WITHHELD)" : g.s, d: g.d || "", to: "", st: "OPEN", log: [[g.o, "SYSTEM", "Ticket opened automatically from the System Log."]], guest: true, auto: true };
+      // Closed automatically when the system's own recovery line arrived (2026-12-02).
+      if (g.x) {
+        auto.st = "CLOSED";
+        auto.c = g.x;
+        auto.log.push([g.x, "SYSTEM", "Functionality restored: " + String(g.r || "").replace(/^FUNCTIONALITY RESTORED: /, "") + " Ticket closed automatically."]);
+      }
+      return auto;
     }
     return { id: g.id, o: g.o, by: "GUEST // " + g.b, byId: "", loc: "PUBLIC ACCESS NODE", cat: g.c, p: "P4",
       t: g.h ? "(SUBJECT WITHHELD)" : g.s, d: "", to: "", st: "OPEN", log: [[g.o, g.b, "Ticket opened."]], guest: true };
