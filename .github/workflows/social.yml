@@ -61,7 +61,8 @@ jobs:
           MONDAY="${{ github.event.inputs.monday }}"
           FIRST="${{ github.event.inputs.first }}"
           PREV=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -nE 's/^social-[0-9-]{10}_([0-9-]{10})$/\1/p' | sort | tail -1)
-          [ -n "$PREV" ] || PREV="$FIRST_SET_END"
+          # Never before the hand-made first set ends.
+          if [ -z "$PREV" ] || [[ "$PREV" < "$FIRST_SET_END" ]]; then PREV="$FIRST_SET_END"; fi
           RANGE=$(MONDAY="$MONDAY" FIRST="$FIRST" PREV="$PREV" node -e '
             const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" })
               .formatToParts(new Date()).map((x) => [x.type, x.value]));
