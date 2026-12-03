@@ -2761,18 +2761,31 @@ function exitMaintenanceLog() {
       tag.src = TGD_API_URL + "?rpc=getGuestTickets&args=%5B%5D&callback=" + cb;
       document.head.appendChild(tag);
     }
-    function ticketFor(e) {
-      if (!TICKETS || e.level !== "WARN" || /: STATUS (RAISED|LOWERED|CHANGED) FROM /.test(String(e.message).toUpperCase())) return null;
-      var key = faultKey(e.system, e.message), best = null;
+    function ticketByKey(key, time) {
+      var best = null;
       TICKETS.forEach(function (t) {
-        if (t.key !== key || t.o > e.time || (t.x && t.x < e.time)) return;
+        if (t.key !== key || t.o > time || (t.x && t.x < time)) return;
         if (!best || t.o > best.o) best = t;
       });
       return best;
     }
+    // Tickets for one row: its own; for the hourly MONITORS summary, the
+    // ticket of each feed it names (the server opens none of its own then).
+    function ticketsFor(e) {
+      var msg = String(e.message).toUpperCase();
+      if (!TICKETS || e.level !== "WARN" || /: STATUS (RAISED|LOWERED|CHANGED) FROM /.test(msg)) return [];
+      var own = ticketByKey(faultKey(e.system, e.message), e.time);
+      if (own) return [own];
+      var m = String(e.system).toUpperCase() === "MONITORS" ? /NO USABLE ANSWERS? \(([^)]*)\)/.exec(msg) : null;
+      if (!m) return [];
+      var seen = {};
+      return m[1].split(",").map(function (f) { return ticketByKey(f.trim() + "|FEED OUTAGE", e.time); })
+        .filter(function (t) { if (!t || seen[t.id]) return false; seen[t.id] = true; return true; });
+    }
     function ticketTag(e) {
-      var t = ticketFor(e);
-      if (!t) return "";
+      return ticketsFor(e).map(oneTag).join("");
+    }
+    function oneTag(t) {
       return ' <a class="sys-tt' + (t.x ? "" : " open") + '" href="/support/?t=' + t.id + '" title="' + (t.x ? "CLOSED " + esc(t.shown) : "OPEN") + '">' +
         esc(t.id) + " // " + (t.x ? "CLOSED" : "OPEN") + "</a>";
     }
