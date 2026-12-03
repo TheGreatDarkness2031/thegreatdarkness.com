@@ -460,6 +460,11 @@
     .syslog-table td.sys-level { width: 52px; text-align: center; font-weight: bold; }
     .syslog-table tr.warn td.sys-level { color: #b36b00; }
     body.oer-night .syslog-table tr.warn td.sys-level { color: #ffaa33; }
+    /* Ticket tag on fault rows (2026-12-03): the trouble ticket the row opened, and its state. */
+    .syslog-table a.sys-tt { margin-left: 8px; white-space: nowrap; font-weight: bold; text-decoration: none; }
+    .syslog-table a.sys-tt:hover { text-decoration: underline; }
+    .syslog-table a.sys-tt.open { color: #b36b00; }
+    body.oer-night .syslog-table a.sys-tt.open { color: #ffaa33; }
     .register-table tr.superseded td.reg-file { text-decoration: none; }
     .register-table tr.current td.reg-rev { font-weight: bold; }
     .register-table tr.doc-start td { border-top: 1px solid #808080; }
@@ -2718,6 +2723,59 @@ function exitMaintenanceLog() {
     function th(k, label) {
       return '<th data-sort="' + k + '" class="sortable">' + label + (k === sortKey ? (sortDir > 0 ? " &#9650;" : " &#9660;") : "") + "</th>";
     }
+    // Trouble tickets (2026-12-03): every fault row (WARN, not a monitor
+    // status change) opened or joined a /support/ ticket (SystemTickets.js).
+    // Same list as /support/ (rpc getGuestTickets); same fault key as the
+    // server: system + first sentence with numbers ignored, one key per feed
+    // outage. A row belongs to the newest ticket with its key opened at or
+    // before it and not closed before it. No answer = no tags.
+    var TICKETS = null, ticketsAsked = false;
+    function faultKey(system, message) {
+      system = String(system || "SYSTEM").toUpperCase().trim();
+      message = String(message || "").toUpperCase().replace(/\s+/g, " ").trim();
+      var subject = message.split(/\.\s/)[0].replace(/\.$/, "");
+      if (subject.length > 60) subject = subject.slice(0, 57).replace(/\s+\S*$/, "") + "...";
+      return system + "|" + (/ FEED: (SOURCE CHECK FAILED|NO CURRENT DATA)/.test(message) ? "FEED OUTAGE" : subject.replace(/\d+/g, "#"));
+    }
+    function askTickets() {
+      if (ticketsAsked || typeof TGD_API_URL === "undefined") return;
+      ticketsAsked = true;
+      var cb = "oerSysTix" + Date.now().toString(36), tag = document.createElement("script"), done = false;
+      function finish(list) {
+        if (done) return;
+        done = true;
+        window[cb] = function () {};
+        if (tag.parentNode) tag.parentNode.removeChild(tag);
+        TICKETS = list.filter(function (t) { return t && t.b === "SYSTEM" && t.d && /^TT-\d{4}-\d{4}$/.test(t.id); })
+          .map(function (t) {
+            // Early closes kept only the day (time reads 00:00): count them as that whole day.
+            var x = t.x || "";
+            if (x && x.slice(11) === "00:00" && x.slice(0, 10) >= String(t.o).slice(0, 10)) x = x.slice(0, 10) + " 23:59";
+            return { id: t.id, o: t.o, x: x, shown: t.x || "", key: faultKey(t.l, t.d) };
+          });
+        if (last) draw(last);
+      }
+      window[cb] = function (a) { finish(a && a.ok && a.result && Array.isArray(a.result.tickets) ? a.result.tickets : []); };
+      tag.onerror = function () { finish([]); };
+      setTimeout(function () { finish([]); }, 8000);
+      tag.src = TGD_API_URL + "?rpc=getGuestTickets&args=%5B%5D&callback=" + cb;
+      document.head.appendChild(tag);
+    }
+    function ticketFor(e) {
+      if (!TICKETS || e.level !== "WARN" || /: STATUS (RAISED|LOWERED|CHANGED) FROM /.test(String(e.message).toUpperCase())) return null;
+      var key = faultKey(e.system, e.message), best = null;
+      TICKETS.forEach(function (t) {
+        if (t.key !== key || t.o > e.time || (t.x && t.x < e.time)) return;
+        if (!best || t.o > best.o) best = t;
+      });
+      return best;
+    }
+    function ticketTag(e) {
+      var t = ticketFor(e);
+      if (!t) return "";
+      return ' <a class="sys-tt' + (t.x ? "" : " open") + '" href="/support/?t=' + t.id + '" title="' + (t.x ? "CLOSED " + esc(t.shown) : "OPEN") + '">' +
+        esc(t.id) + " // " + (t.x ? "CLOSED" : "OPEN") + "</a>";
+    }
     function draw(r) {
       last = r;
       var rows = ((r && r.entries) || []).map(function (e, i) { return { e: e, i: i }; });
@@ -2737,11 +2795,12 @@ function exitMaintenanceLog() {
       list.innerHTML = '<table class="record-table register-table syslog-table"><thead><tr>' + th("time", "TIME") + th("system", "SYSTEM") + th("level", "LEVEL") + th("entry", "ENTRY") + '</tr></thead><tbody>' +
         rows.map(function (e) {
           return '<tr class="' + (e.level === "WARN" ? "warn" : "") + '"><td class="sys-time">' + esc(e.time) + '</td><td class="sys-system">' + esc(e.system) +
-            '</td><td class="sys-level">' + esc(e.level) + '</td><td class="sys-entry">' + esc(e.message) + '</td></tr>';
+            '</td><td class="sys-level">' + esc(e.level) + '</td><td class="sys-entry">' + esc(e.message) + ticketTag(e) + '</td></tr>';
         }).join("") + "</tbody></table>";
     }
     function load(r) {
       range = r || range;
+      askTickets();
       Array.prototype.forEach.call(buttons, function (b) { b.classList.toggle("on", b.getAttribute("data-range") === range); });
       if (loaded[range]) { draw(loaded[range]); return; }
       if (busy) return;
