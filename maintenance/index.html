@@ -2729,7 +2729,7 @@ function exitMaintenanceLog() {
     // server: system + first sentence with numbers ignored, one key per feed
     // outage. A row belongs to the newest ticket with its key opened at or
     // before it and not closed before it. No answer = no tags.
-    var TICKETS = null, ticketsAsked = false;
+    var TICKETS = null, ticketsAsked = false; // tags appear when the list arrives
     function faultKey(system, message) {
       system = String(system || "SYSTEM").toUpperCase().trim();
       message = String(message || "").toUpperCase().replace(/\s+/g, " ").trim();
@@ -2757,7 +2757,7 @@ function exitMaintenanceLog() {
       }
       window[cb] = function (a) { finish(a && a.ok && a.result && Array.isArray(a.result.tickets) ? a.result.tickets : []); };
       tag.onerror = function () { finish([]); };
-      setTimeout(function () { finish([]); }, 8000);
+      // No time limit: a slow answer (Apps Script waking up) still tags the rows when it comes.
       tag.src = TGD_API_URL + "?rpc=getGuestTickets&args=%5B%5D&callback=" + cb;
       document.head.appendChild(tag);
     }
