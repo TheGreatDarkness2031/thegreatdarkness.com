@@ -136,7 +136,8 @@
   var SRC = {};
   ((window.OER_SOURCE_REGISTER && window.OER_SOURCE_REGISTER.lights) || []).forEach(function (s, i) { SRC[s.id] = { label: s.label, color: s.color, order: i }; });
   var NS = "http://www.w3.org/2000/svg";
-  var state = { range: "day", day: null, data: null, playing: null, upto: null, hidden: {}, pinned: null, view: { x: 0, y: 0, w: W, h: H } };
+  var HOUR = 3600000;
+  var state = { range: "day", day: null, end: null, win: null, data: null, playing: null, upto: null, hidden: {}, pinned: null, view: { x: 0, y: 0, w: W, h: H } };
 
   function el(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -150,12 +151,21 @@
     var today = facilityToday();
     var d = q.get("day");
     state.day = d && parseDay(d) && d <= today ? d : today;
-    state.range = q.get("range") === "week" ? "week" : "day";
+    state.range = q.get("range") === "week" ? "week" : q.get("range") === "24h" ? "24h" : "day";
+    // 24 H: the 24 hours ending at ?end= (a time), or ending now (live).
+    var e = Date.parse(q.get("end") || "");
+    state.end = state.range === "24h" && e > 0 && e < Date.now() ? e : null;
+    if (state.end) state.day = facilityToday(state.end);
   }
   function writeParams() {
     var q = new URLSearchParams();
-    if (state.day !== facilityToday()) q.set("day", state.day);
-    if (state.range === "week") q.set("range", "week");
+    if (state.range === "24h") {
+      q.set("range", "24h");
+      if (state.end) q.set("end", new Date(state.end).toISOString().slice(0, 16) + "Z");
+    } else {
+      if (state.day !== facilityToday()) q.set("day", state.day);
+      if (state.range === "week") q.set("range", "week");
+    }
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
   }
   function days() {
@@ -164,18 +174,46 @@
     return out;
   }
 
-  function load() {
+  // The time slots on screen: facility days (DAY, WEEK) or the 24 hours of
+  // 24 H (playback steps by the hour). days = facility days the window touches
+  // (the space band is kept per facility day).
+  var hourFmt = null;
+  function hourLabel(t) {
+    try {
+      hourFmt = hourFmt || new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      var p = {}; hourFmt.formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; });
+      return p.day + " " + String(p.month).toUpperCase() + " " + p.year + " " + p.hour + ":" + p.minute;
+    } catch (e) { return new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC"; }
+  }
+  function slots() {
+    if (state.range === "24h") {
+      var end = state.end || Date.now(), from = end - 24 * HOUR, starts = [], labels = [];
+      for (var i = 0; i < 24; i++) { starts.push(from + i * HOUR); labels.push(hourLabel(from + (i + 1) * HOUR)); }
+      var d = [], day = facilityToday(from), last = facilityToday(end);
+      while (day <= last) { d.push(day); day = addDays(day, 1); }
+      return { hourly: true, from: from, to: end, starts: starts, labels: labels, days: d, span: hourLabel(from) + " - " + hourLabel(end) };
+    }
     var list = days();
-    var from = dayStart(list[0]), to = Math.min(dayStart(addDays(list[list.length - 1], 1)), Date.now() + 60000);
+    return {
+      hourly: false, from: dayStart(list[0]), to: Math.min(dayStart(addDays(list[list.length - 1], 1)), Date.now() + 60000),
+      starts: list.map(dayStart), labels: list.map(dayLabel), days: list,
+      span: list.length > 1 ? dayLabel(list[0]) + " - " + dayLabel(list[list.length - 1]) : dayLabel(list[0])
+    };
+  }
+  function live() { return state.range === "24h" ? !state.end : state.day === facilityToday(); }
+  function viewKey() { return state.range + "|" + state.day + "|" + state.end; }
+
+  function load() {
+    var win = slots(), from = win.from, to = win.to;
     $("mapStatus").textContent = "RETRIEVING EVENT LOG...";
     $("mapWrap").classList.add("loading");
     var ask = { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() };
-    var key = state.range + "|" + state.day;
+    var key = viewKey();
     fetch(SB, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(ask) })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (data) {
-        if (key !== state.range + "|" + state.day) return;
-        state.data = data; state.upto = null; draw();
+        if (key !== viewKey()) return;
+        state.win = win; state.data = data; state.upto = null; draw();
       })
       .catch(function () {
         $("mapStatus").textContent = "EVENT LOG UNREACHABLE. TRY AGAIN SHORTLY.";
@@ -183,8 +221,7 @@
       });
   }
 
-  function dayIndexOf(list) {
-    var starts = list.map(dayStart);
+  function slotIndexOf(starts) {
     return function (at) {
       var t = Date.parse(at), i = 0;
       while (i + 1 < starts.length && t >= starts[i + 1]) i++;
@@ -193,9 +230,9 @@
   }
 
   function draw() {
-    var list = days(), data = state.data || { contacts: [], space: [] };
-    var upto = state.upto === null ? list.length - 1 : state.upto;
-    var dayOf = dayIndexOf(list);
+    var win = state.win || slots(), data = state.data || { contacts: [], space: [] };
+    var upto = state.upto === null ? win.starts.length - 1 : state.upto;
+    var dayOf = slotIndexOf(win.starts);
     var contacts = (data.contacts || []).filter(function (c) { return dayOf(c.at) <= upto && !state.hidden[c.src]; });
     var built = buildMarks(contacts, dayOf);
     var z = W / state.view.w;                       // zoom: dots, text and stacking keep their screen size
@@ -203,7 +240,7 @@
     var all = buildMarks((data.contacts || []).filter(function (c) { return dayOf(c.at) <= upto; }), dayOf).marks;
 
     // space band + frame
-    var shown = list.slice(0, upto + 1);
+    var shown = win.hourly ? win.days : win.days.slice(0, upto + 1);
     var worst = { spacewx: 0, neo: 0, gps: 0 };
     (data.space || []).forEach(function (s) { if (shown.indexOf(s.day) >= 0 && s.worst > worst[s.p]) worst[s.p] = s.worst; });
     var frame = LEVEL_COLOR[Math.max(worst.spacewx, worst.neo)];
@@ -218,7 +255,7 @@
     while (g.firstChild) g.removeChild(g.firstChild);
     stacks.sort(function (a, b) { return a.r - b.r; }).forEach(function (s) {
       var col = (SRC[s.src] || {}).color || "#cccccc";
-      var age = upto - s.day, fade = state.range === "week" ? Math.max(0.28, 1 - age * 0.12) : 1;
+      var age = upto - s.day, fade = state.range === "week" ? Math.max(0.28, 1 - age * 0.12) : win.hourly ? Math.max(0.3, 1 - age * 0.03) : 1;
       var rad = (RADIUS[s.r] + (s.list.length > 1 ? Math.min(4, Math.log(s.list.length) / Math.LN2 * 1.4) : 0)) / z;
       var b = el("g", { "class": "blip", tabindex: "0", role: "img", "aria-label": (SRC[s.src] || {}).label + ": " + s.list.length + " contact" + (s.list.length > 1 ? "s" : "") + ", " + LEVELS[s.r] }, g);
       b.style.opacity = fade;
@@ -249,14 +286,14 @@
     all.forEach(function (m) { byLevel[m.r]++; });
     $("levels").innerHTML = LEVELS.map(function (n, i) { return '<span class="lv' + i + '">' + n + " " + byLevel[i] + "</span>"; }).join("");
 
-    var span = list.length > 1 ? dayLabel(list[0]) + " - " + dayLabel(list[list.length - 1]) : dayLabel(list[0]);
-    $("mapRange").textContent = span + (state.upto !== null && state.upto < list.length - 1 ? " // PLAYBACK " + dayLabel(list[upto]) : "");
+    $("mapRange").textContent = win.span + (state.upto !== null && state.upto < win.starts.length - 1 ? " // PLAYBACK " + win.labels[upto] : "");
     $("mapStatus").textContent = all.length + " CONTACTS" + (built.unplaced ? " // " + built.unplaced + " WITHOUT A MAP POSITION" : "") +
-      (state.day === facilityToday() ? " // DAY IN PROGRESS" : "");
+      (!live() ? "" : win.hourly ? " // LAST 24 HOURS" : " // DAY IN PROGRESS");
     $("mapWrap").classList.remove("loading");
-    $("playBtn").hidden = state.range !== "week";
+    $("playBtn").hidden = state.range === "day";
+    if (!state.playing) $("playBtn").textContent = playLabel();
     $("dayInput").value = state.day;
-    $("nextBtn").disabled = state.day >= facilityToday();
+    $("nextBtn").disabled = live();
     [].forEach.call(document.querySelectorAll("[data-range]"), function (b) { b.classList.toggle("on", b.getAttribute("data-range") === state.range); });
   }
 
@@ -450,21 +487,26 @@
   }
   function escapeHtml(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-  function stopPlay() { if (state.playing) { clearInterval(state.playing); state.playing = null; } $("playBtn").textContent = "[ PLAY WEEK ]"; }
+  function playLabel() { return state.range === "24h" ? "[ PLAY 24 HOURS ]" : "[ PLAY WEEK ]"; }
+  function stopPlay() { if (state.playing) { clearInterval(state.playing); state.playing = null; } $("playBtn").textContent = playLabel(); }
   function play() {
     if (state.playing) { stopPlay(); state.upto = null; draw(); return; }
     state.upto = 0; draw();
     $("playBtn").textContent = "[ STOP ]";
     state.playing = setInterval(function () {
-      if (state.upto >= 6) { stopPlay(); state.upto = null; draw(); return; }
+      if (state.upto >= (state.win || slots()).starts.length - 1) { stopPlay(); state.upto = null; draw(); return; }
       state.upto++; draw();
-    }, 1300);
+    }, state.range === "24h" ? 450 : 1300);
   }
 
   function go(day, range) {
     stopPlay();
-    if (day) state.day = day > facilityToday() ? facilityToday() : day;
-    if (range) state.range = range;
+    if (range) { state.range = range; state.end = null; if (range === "24h") state.day = facilityToday(); }
+    if (day) {
+      state.day = day > facilityToday() ? facilityToday() : day;
+      // 24 H on a chosen date = the 24 hours up to noon that day (the night before + that morning).
+      if (state.range === "24h") { var noon = dayStart(state.day) + 12 * HOUR; state.end = noon < Date.now() ? noon : null; }
+    }
     closeDetail();
     writeParams(); load();
   }
@@ -476,8 +518,16 @@
       $("states").setAttribute("d", us.states);
     });
     [].forEach.call(document.querySelectorAll("[data-range]"), function (b) { b.onclick = function () { go(null, b.getAttribute("data-range")); }; });
-    $("prevBtn").onclick = function () { go(addDays(state.day, state.range === "week" ? -7 : -1)); };
-    $("nextBtn").onclick = function () { go(addDays(state.day, state.range === "week" ? 7 : 1)); };
+    // 24 H steps 12 hours; DAY and WEEK step a day / a week.
+    var shift = function (n) {
+      if (state.range !== "24h") return go(addDays(state.day, (state.range === "week" ? 7 : 1) * n));
+      var t = Math.floor((state.end || Date.now()) / HOUR) * HOUR + n * 12 * HOUR;
+      state.end = t < Date.now() ? t : null;
+      state.day = facilityToday(state.end || Date.now());
+      go();
+    };
+    $("prevBtn").onclick = function () { shift(-1); };
+    $("nextBtn").onclick = function () { shift(1); };
     $("dayInput").max = facilityToday();
     $("dayInput").onchange = function () { if (parseDay(this.value)) go(this.value); };
     $("playBtn").onclick = play;
@@ -491,7 +541,7 @@
     });
     load();
     // Today: refresh every 5 minutes (the monitors check every 5).
-    setInterval(function () { if (state.day === facilityToday() && !state.playing && !document.hidden) load(); }, 300000);
+    setInterval(function () { if (live() && !state.playing && !document.hidden) load(); }, 300000);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
