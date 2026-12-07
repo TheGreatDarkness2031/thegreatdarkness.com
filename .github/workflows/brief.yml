@@ -16,9 +16,14 @@ name: Daily briefing
 
 on:
   schedule:
-    - cron: "40 7 * * *"     # 07:40 UTC = 01:40 / 02:40 Central, after the day's last checks
+    # First try 01:00 Central (owner, 2026-12-07): 06:00 UTC = 01:00 CDT,
+    # 07:00 UTC = 01:00 CST. A scheduled run that starts before 01:00 Central
+    # (06:00 UTC in winter) stops at once ("Wait for 01:00 Central").
+    - cron: "0 6 * * *"
+    - cron: "0 7 * * *"
     # Backups: GitHub delays or drops scheduled runs when busy (the first
-    # 07:40, 2026-12-01, never ran). A day already filed stops in seconds.
+    # 07:40, 2026-12-01, and the one on 2026-12-07 never ran). A day already
+    # filed stops in seconds.
     - cron: "40 10 * * *"
     - cron: "40 14 * * *"
   workflow_dispatch:
@@ -67,6 +72,15 @@ jobs:
           echo "TAG=brief-$DAY" >> "$GITHUB_ENV"
           echo "BASE=OER-DAILY-BRIEFING-$DAY" >> "$GITHUB_ENV"
           echo "Day $DAY, mode $MODE"
+
+      - name: Wait for 01:00 Central
+        if: github.event_name == 'schedule'
+        run: |
+          H=$(TZ=America/Chicago date +%H)
+          if [ "$H" = "00" ]; then
+            echo "Before 01:00 Central; a later scheduled run files the day."
+            echo "ALREADY=1" >> "$GITHUB_ENV"
+          fi
 
       - name: Stop if this day is already filed
         if: env.MODE == 'publish'
