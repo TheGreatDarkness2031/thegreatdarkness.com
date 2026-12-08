@@ -97,6 +97,17 @@
     if (/^\d+$/.test(t)) return { pick: +t };
     for (var c in CMDS) if (CMDS[c].indexOf(t) >= 0) return { cmd: c };
 
+    // Repeats: "gather wood x4", "4 times", "until dark".
+    var rep = null, rm = /\bx\s*(\d+)\b|\b(\d+)\s*(?:x|times)\b/.exec(t);
+    if (rm) { rep = +(rm[1] || rm[2]); t = (t.slice(0, rm.index) + t.slice(rm.index + rm[0].length)).replace(/\s+/g, " ").trim(); }
+    else if (/\b(until|till|til) (dark|sunset|night)\b/.test(t)) { rep = "dark"; t = t.replace(/\b(until|till|til) (dark|sunset|night)\b/, "").replace(/\s+/g, " ").trim(); }
+    if (rep != null) {
+      var pr = parse(t, g, sc);
+      if (pr.id && A.byId[pr.id] && A.byId[pr.id].gather) pr.repeat = rep;
+      else if (pr.id) return { error: "Only gathering can be repeated.", hint: "For example: gather wood x4, or gather wood until dark." };
+      return pr;
+    }
+
     var zone = zoneIn(t, g, sc), item = itemIn(t, sc), mins = duration(t);
     var first = t.split(" ")[0];
     // Movement: a move verb, or a bare place name.
@@ -130,6 +141,8 @@
   var HELP = [
     "MOVING: look around, explore, go to <place> (or just the place's name)",
     "GATHERING: gather wood / kindling / tinder / leaves, cut boughs, collect pitch / stones / acorns, look for chert, catch crayfish, dig cattail roots, take / drop <thing>",
+    "REPEATING: add x3 or 'until dark' to any gathering (gather wood x4). It stops early if something happens.",
+    "PROJECTS: FIELD NOTES lists what each one needs. Ask for a project and anything missing that you can do right where you are is done first.",
     "FIRE: knap a flake, make cord, make a fire drill, make a bow, prepare tinder, start a fire, feed / bank the fire, burn a bowl",
     "WATER AND FOOD: drink, fill the bowl, boil water, eat, cook",
     "SHELTER: make a bed of leaves, build a debris hut, build a lean-to, thicken the shelter",

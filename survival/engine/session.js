@@ -30,11 +30,14 @@
     if (left <= 0 || g.over) return { minutes: 0, lines: lines };
     g.actions.push(["~away", left, order]);
     var logAt = g.actions.length;
-    var start = g.min;
+    var start = g.min, fireAtStart = G.fireAt(g, g.zone);
     while (left > 0 && !g.over) {
       var dt = Math.min(60 - (g.min % 60) || 60, left);
       var w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
       var fireOrder = order !== "REST";
+      reflexes(g, sc, w, fireOrder);
+      if (g.over) break;
+      w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
       if (fireOrder && G.fireAt(g, g.zone) !== "none") {
         var f = g.fires[g.zone];
         if (f.fuelMin < 30 && G.near(g, "fuel") > 0) G.perform(g, sc, "feed_fire");
@@ -58,7 +61,43 @@
     }
     if (g.over && g.over.result === "DEAD" && !g.over.logged) { g.over.logged = true; G.log(g, G.deathText(g.over.cause)); }
     g.actions.length = logAt;   // the order's own feeding/signals replay from the ~away entry
-    return { minutes: g.min - start, lines: lines, journal: g.journal.slice(startJ) };
+    var journal = g.journal.slice(startJ);
+    return { minutes: g.min - start, lines: lines, journal: journal, summary: awaySummary(g, sc, g.min - start, fireAtStart, journal) };
+  }
+
+  // What anyone would do without thinking (owner-approved 2026-12-07): wrap up when
+  // cold or at night, drink water within reach when thirsty, put wood on a dying
+  // fire when cold, and climb off rocks the tide is covering. Nothing clever: no
+  // trips, no building. Each is an ordinary action, so it shows in the journal.
+  function reflexes(g, sc, w, fireOrder) {
+    var d = B.describe(g.body), z = sc.zones[g.zone];
+    if (z.tidal && W.tide && W.tide(G.worldOf(g, sc), g.min) >= 0.5) {
+      var to = sc.links.map(function (l) { return l[0] === g.zone ? l[1] : l[1] === g.zone ? l[0] : null; })
+        .filter(function (id) { return id && !sc.zones[id].tidal; })[0];
+      if (to && !G.blocked(g, sc, "go", to)) { if (g.known.indexOf(to) < 0) g.known.push(to); G.perform(g, sc, "go", to); if (g.over) return; d = B.describe(g.body); }
+    }
+    if (G.has(g, "blanket") && !g.wrapped && (d.temp !== "OK" || w.dark)) G.perform(g, sc, "wrap");
+    if (d.water !== "OK" && !G.blocked(g, sc, "drink")) G.perform(g, sc, "drink");
+    if (g.over) return;
+    var f = g.fires[g.zone];
+    if (!fireOrder && d.temp !== "OK" && G.fireAt(g, g.zone) !== "none" && f.fuelMin < 30 && G.near(g, "fuel") > 0) G.perform(g, sc, "feed_fire");
+  }
+
+  var FEEL = { OK: "warm enough", COLD: "cold", SHIVERING: "shivering", HYPOTHERMIC: "dangerously cold", "SEVERE HYPOTHERMIA": "dying of cold" };
+  function awaySummary(g, sc, minutes, fireAtStart, journal) {
+    var out = [(Math.round(minutes / 6) / 10) + " hours passed out there."];
+    if (g.over) return out.concat([g.over.result === "RESCUED" ? "You were found." : "You did not survive."]).join(" ");
+    var out1 = journal.filter(function (j) { return /coals have gone cold/.test(j.text); }).pop();
+    var down = journal.filter(function (j) { return /burned down to coals|beats the fire down/.test(j.text); }).pop();
+    var fire = G.fireAt(g, g.zone);
+    if (fireAtStart !== "none" && fire === "none") out.push("The fire went out around " + K.label(sc, (out1 || down || { min: g.min }).min).replace(/^DAY \d+ /, "") + ".");
+    else if (fireAtStart === "burning" && fire === "embers") out.push("The fire is down to coals.");
+    else if (fire === "burning") out.push("The fire is still burning.");
+    var d = B.describe(g.body), feel = FEEL[d.temp] || d.temp.toLowerCase();
+    var wet = d.wet === "DRY" ? "dry" : d.wet.toLowerCase();
+    out.push("You're " + feel + (d.temp === "OK" ? " and " : wet === "dry" ? " but " : " and ") + wet + ".");
+    if (d.water !== "OK") out.push("You're " + d.water.toLowerCase() + ".");
+    return out.join(" ");
   }
 
   // From the saved real time to now.
@@ -123,23 +162,112 @@
     return Math.max(1, Math.round(m));
   }
 
-  // The numbered list: what can be done now, most useful first, plus travel.
-  var PRIORITY = ["drink", "light_fire", "feed_fire", "dry_by_fire", "light_signal", "treat_cut", "build_hut", "build_leanto", "make_bed",
-    "gather_wood", "gather_kindling", "gather_tinder", "prepare_tinder", "make_drill", "make_bow", "gather_chert", "make_flake",
-    "bank_fire", "eat", "cook", "sleep", "rest", "wrap", "look", "explore"];
+  // The numbered list (owner, 2026-12-07: it "felt like it was leading"). A fixed
+  // order in groups, never ranked by what would be smart. GATHER shows only what
+  // you can see here; the making and building projects show whether or not you are
+  // ready (tapping one that isn't says what's missing, or does the steps in between);
+  // the rest depends only on what you have (a fire, a blanket, food, a cut).
+  var GROUPS = ["GATHER", "FIRE", "TOOLS", "SHELTER", "SIGNALS", "BODY", "MOVE"];
+  var SEES = { gather_wood: "fuel", gather_kindling: "kindling", gather_tinder: "tinder", gather_leaves: "leaves", gather_boughs: "boughs",
+    gather_pitch: "pitch", gather_stones: "stones", gather_chert: "chert", gather_acorns: "acorns", catch_crayfish: "crayfish", dig_cattail: "cattail" };
   function suggestions(g, sc) {
     if (g.over) return [];
-    var avail = G.available(g, sc), list = [];
-    avail.sort(function (a, b) {
-      var ia = PRIORITY.indexOf(a.id), ib = PRIORITY.indexOf(b.id);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
-    avail.forEach(function (a) { list.push({ id: a.id, arg: null, label: a.name.toUpperCase(), minutes: estimate(g, sc, a.id) }); });
+    var zone = sc.zones[g.zone], res = zone.res || {}, list = [];
+    var fire = G.fireAt(g, g.zone), burning = fire === "burning", sh = g.shelters[g.zone];
+    var food = Object.keys(g.inv).some(function (k) { return g.inv[k] > 0 && G.ITEMS[k] && G.ITEMS[k].kcal; });
+    var cut = g.body.injuries.some(function (i) { return !i.healed && (i.kind === "CUT HAND" || i.kind === "INFECTED CUT") && (!i.cleaned || i.kind === "INFECTED CUT"); });
+    function add(group, id, arg, label, opts) {
+      var def = A.byId[id]; if (!def || (def.scenarioOnly && def.scenarioOnly !== sc.id)) return;
+      list.push({ id: id, arg: arg == null ? null : arg, group: group, label: label || def.name.toUpperCase(), minutes: estimate(g, sc, id, arg), repeat: !!(opts && opts.repeat) });
+    }
+    // GATHER: what is here to see.
+    if (res.water) add("GATHER", "drink");
+    if (res.water && (g.bowl || g.bottle)) add("GATHER", "fill_bowl");
+    Object.keys(SEES).forEach(function (id) { if (res[SEES[id]]) add("GATHER", id, null, null, { repeat: true }); });
+    A.list.forEach(function (d) { if (d.sees && d.scenarioOnly === sc.id && res[d.sees]) add("GATHER", d.id, null, null, { repeat: true }); });
+    // FIRE
+    if (!burning) add("FIRE", "light_fire", null, fire === "embers" ? "BLOW THE COALS BACK TO LIFE" : null);
+    if (fire !== "none") add("FIRE", "feed_fire");
+    if (burning) { add("FIRE", "bank_fire"); add("FIRE", "cook"); if (!g.bowl) add("FIRE", "burn_bowl"); if (g.bowl) add("FIRE", "boil_water"); }
+    // TOOLS
+    add("TOOLS", "prepare_tinder");
+    add("TOOLS", "make_flake");
+    add("TOOLS", "make_cord");
+    if (!G.has(g, "drill")) add("TOOLS", "make_drill");
+    if (!G.has(g, "bow")) add("TOOLS", "make_bow");
+    // SHELTER
+    add("SHELTER", "make_bed");
+    if (!sh) { add("SHELTER", "build_hut"); add("SHELTER", "build_leanto"); } else add("SHELTER", "improve_hut");
+    // SIGNALS
+    if (g.signals.pile === g.zone) add("SIGNALS", "light_signal"); else add("SIGNALS", "build_signal");
+    if (!g.signals.marker) add("SIGNALS", "make_marker");
+    if (G.has(g, "mirror")) add("SIGNALS", "flash_mirror");
+    if (G.has(g, "whistle")) add("SIGNALS", "blow_whistle");
+    // BODY
+    if (!res.water && (g.bowl && g.bowl.litres || g.bottle && g.bottle.litres)) add("BODY", "drink");
+    if (food) add("BODY", "eat");
+    if (G.has(g, "blanket")) add("BODY", g.wrapped ? "unwrap" : "wrap");
+    if (burning) add("BODY", "dry_by_fire");
+    if (cut) add("BODY", "treat_cut");
+    add("BODY", "rest");
+    add("BODY", "sleep");
+    // MOVE
+    add("MOVE", "look");
+    add("MOVE", "explore");
     g.known.forEach(function (z) {
       if (z === g.zone) return;
-      list.push({ id: "go", arg: z, label: "GO TO THE " + sc.zones[z].name, minutes: estimate(g, sc, "go", z) });
+      add("MOVE", "go", z, "GO TO THE " + sc.zones[z].name);
     });
     return list;
+  }
+
+  // Gather again and again: N times or until dark. Stops early when something
+  // happens (an event, the weather), the body gets worse, or the action fails.
+  var WORSE = { temp: ["OK", "COLD", "SHIVERING", "HYPOTHERMIC", "SEVERE HYPOTHERMIA"], wet: ["DRY", "DAMP", "WET", "SOAKED"] };
+  function repeat(g, sc, id, arg, times) {
+    var untilDark = times === "dark", n = untilDark ? 16 : Math.max(1, Math.min(12, +times || 1));
+    var before = g.min, done = 0, last = null, journal = [], stop = "";
+    var rank = function (k, v) { return WORSE[k] ? WORSE[k].indexOf(v) : 0; };
+    for (var i = 0; i < n && !g.over; i++) {
+      var w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
+      if (untilDark && w.dark) { stop = done ? "It's getting dark." : "It's already dark."; break; }
+      var d0 = B.describe(g.body);
+      last = G.perform(g, sc, id, arg);
+      if (!last.ok) { if (!done) return last; stop = last.text; break; }
+      done++;
+      journal = journal.concat(last.journal || []);
+      if (g.over) break;
+      var d1 = B.describe(g.body);
+      if ((last.journal || []).length > 1) { stop = "You stop: something has happened."; break; }
+      if (rank("temp", d1.temp) > rank("temp", d0.temp)) { stop = "You stop: you're " + d1.temp.toLowerCase() + "."; break; }
+      if (rank("wet", d1.wet) > rank("wet", d0.wet) && d1.wet !== "DAMP") { stop = "You stop: you're " + d1.wet.toLowerCase() + "."; break; }
+    }
+    var name = A.byId[id] ? A.byId[id].name.toLowerCase() : id;
+    var text = done > 1 ? "You " + name + " " + done + " times (" + fmt(g.min - before) + ")." : (last && last.text) || "";
+    if (done > 1 && last && last.text) text += " " + last.text;
+    if (stop && !g.over) text += " " + stop;
+    return { ok: done > 0, text: text, minutes: g.min - before, journal: journal, over: g.over, count: done };
+  }
+  function fmt(m) { return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min"; }
+
+  // Top line: daylight left (or dark left).
+  function lightLine(g, sc) {
+    var w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
+    var m = w.dark ? K.minutesUntil(sc, g.min, sc.sunrise) : K.minutesUntil(sc, g.min, sc.sunset);
+    var t = m >= 60 ? Math.floor(m / 60) + " H " + ("0" + (m % 60)).slice(-2) : m + " MIN";
+    return (w.dark ? "LIGHT IN " : "DARK IN ") + t;
+  }
+
+  // Under the top line: what happens if you leave now.
+  function orderNote(g, sc) {
+    var o = ORDERS[g.order] ? g.order : "REST", sh = G.shelterHere(g, sc), fire = G.fireAt(g, g.zone), bits = [];
+    if (o === "REST") bits.push(sh ? "in the " + sh.name.toLowerCase() : "no shelter here: in the open");
+    else {
+      if (fire === "none") bits.push("no fire here");
+      else { var mins = (fire === "burning" ? g.fires[g.zone].fuelMin : 0) + G.near(g, "fuel") * G.FIRE.ARMLOAD_MIN; bits.push(mins >= 60 ? "wood for about " + Math.round(mins / 60) + " h" : "wood for under an hour"); }
+      if (o === "SIGNAL") bits.push(g.signals.pile === g.zone ? "signal fire ready" : "no signal fire built here");
+    }
+    return "IF YOU LEAVE: " + ORDERS[o].name + " (" + bits.join(", ") + ")";
   }
 
   function inventory(g) {
@@ -244,7 +372,7 @@
   function setOrder(g, order) { if (ORDERS[order] && g.order !== order) { g.order = order; g.actions.push(["~order", order]); } }
 
   var api = { ORDERS: ORDERS, replay: replay, setOrder: setOrder, runAway: runAway, applyAway: applyAway, searchLine: searchLine, situation: situation, estimate: estimate,
-              suggestions: suggestions, inventory: inventory, map: map, epilogue: epilogue, score: score };
+              suggestions: suggestions, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, orderNote: orderNote, reflexes: reflexes, inventory: inventory, map: map, epilogue: epilogue, score: score };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.session = api; }
 })(this);

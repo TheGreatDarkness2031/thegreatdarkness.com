@@ -3,7 +3,7 @@
    Save: localStorage "survival.save.v1" = { game, savedAt } after every action. */
 (function () {
   "use strict";
-  var S = window.SURVIVAL, G = S.game, SS = S.session, P = S.parser, W = S.world, K = S.clock;
+  var S = window.SURVIVAL, G = S.game, SS = S.session, P = S.parser, W = S.world, K = S.clock, R = S.recipes;
   var SAVE_KEY = "survival.save.v1", BEST_KEY = "survival.best.v1";
   var $ = function (id) { return document.getElementById(id); };
   var game = null, sc = null, suggestions = [], abandonArmed = false, playStartedAt = Date.now();
@@ -111,6 +111,7 @@
   function showAway(r) {
     $("awayBox").hidden = false;
     $("awayTitle").textContent = "WHILE YOU WERE AWAY: " + Math.round(r.minutes / 6) / 10 + " HOURS PASSED OUT THERE";
+    $("awaySummary").textContent = r.summary || "";
     $("awayLines").innerHTML = (r.journal || []).map(function (j) {
       return "<div><span class='t'>" + esc(K.label(sc, j.min)) + "</span>" + esc(j.text) + "</div>";
     }).join("") || "<div>Nothing happened.</div>";
@@ -122,19 +123,26 @@
   function render() {
     if (game.over) return endScreen();
     var world = W.newWorld(sc, game.seed);
-    $("topLine").textContent = W.topLine(world, game.zone, game.min);
+    $("topLine").textContent = W.topLine(world, game.zone, game.min) + " // " + SS.lightLine(game, sc);
     $("searchLine").textContent = sc.name + " // " + G.levelOf(game, sc).name + " // " + SS.searchLine(game, sc);
-    var st = G.status(game, sc);
-    var rows = [["WATER", st.water], ["FOOD", st.food], ["BODY TEMP", st.temp + " (" + st.bodyF + ")"], ["WET", st.wet], ["FATIGUE", st.sleep],
+    var st = G.status(game, sc), tr = G.trend(game);
+    // Trend arrows: which way it has been going over the last hour or so (red = worse).
+    var arrow = function (dir, worseDir, what) { return dir ? " <span class='" + (dir === worseDir ? "bad" : "ok") + "' title='" + what + "'>" + (dir > 0 ? "&uarr;" : "&darr;") + "</span>" : ""; };
+    var rows = [["WATER", st.water, arrow(tr.water, -1, tr.water < 0 ? "drying out" : "rehydrating")], ["FOOD", st.food], ["BODY TEMP", st.temp + " (" + st.bodyF + ")", arrow(tr.temp, -1, tr.temp < 0 ? "falling" : "rising")],
+      ["WET", st.wet, arrow(tr.wet, 1, tr.wet > 0 ? "getting wetter" : "drying")], ["FATIGUE", st.sleep],
       ["INJURIES", st.injuries.length ? st.injuries.join(", ") : "NONE"], ["FIRE", st.fire], ["CARRYING", st.carrying]];
     $("status").innerHTML = rows.map(function (r) {
       var cls = r[0] === "CARRYING" || r[0] === "FIRE" ? "" : wordClass(r[1].split(" (")[0]);
-      return "<span class='k'>" + r[0] + "</span><span class='" + cls + "'>" + esc(r[1]) + "</span>";
+      return "<span class='k'>" + r[0] + "</span><span><span class='" + cls + "'>" + esc(r[1]) + "</span>" + (r[2] || "") + "</span>";
     }).join("");
     $("situation").textContent = SS.situation(game, sc);
     suggestions = SS.suggestions(game, sc);
+    var grp = null;
     $("acts").innerHTML = suggestions.map(function (s, i) {
-      return "<li><button data-i='" + i + "'><span class='n'>" + (i + 1) + ".</span>" + esc(s.label) + (s.minutes ? "<span class='m'>" + fmtMin(s.minutes) + "</span>" : "") + "</button></li>";
+      var head = s.group !== grp ? "<li class='grp'>" + esc(s.group) + "</li>" : "";
+      grp = s.group;
+      return head + "<li" + (s.repeat ? " class='rep'" : "") + "><button data-i='" + i + "'><span class='n'>" + (i + 1) + ".</span>" + esc(s.label) + (s.minutes ? "<span class='m'>" + fmtMin(s.minutes) + "</span>" : "") + "</button>" +
+        (s.repeat ? "<button class='x3' data-i='" + i + "' data-rep='3' title='Do it 3 times (stops early if something happens)' aria-label='" + esc(s.label) + " three times'>x3</button>" : "") + "</li>";
     }).join("");
     renderOrder();
     renderJournal($("tab-journal"), 60);
@@ -142,7 +150,17 @@
     $("tab-map").innerHTML = "<ul class='plain'>" + SS.map(game, sc).map(function (m) {
       return "<li>" + (m.here ? "<span class='ok'>YOU ARE HERE: </span>" : "") + esc(m.name) + (m.here ? "" : " (" + fmtMin(m.minutes) + ")") + (m.notes ? " // " + esc(m.notes) : "") + "</li>";
     }).join("") + "</ul><p class='tag'>You only know the places you have seen or found. Look around and explore to find more.</p>";
+    renderNotes();
     $("tab-help").innerHTML = "<ul class='plain'>" + P.HELP.map(function (h) { return "<li>" + esc(h) + "</li>"; }).join("") + "</ul>";
+  }
+
+  // FIELD NOTES: what each project needs, ticked against what you have or have here.
+  function renderNotes() {
+    $("tab-notes").innerHTML = R.notes(game, sc).map(function (r) {
+      return "<div class='recipe'><b>" + esc(r.title) + "</b><ul class='plain'>" + r.steps.map(function (st) {
+        return "<li class='" + (st.have ? "ok" : "") + "'>" + (st.have ? "[X] " : "[ ] ") + esc(st.text) + (st.optional ? " <span class='tag'>(helps)</span>" : "") + "</li>";
+      }).join("") + "</ul>" + (r.note ? "<div class='tag'>" + esc(r.note) + "</div>" : "") + "</div>";
+    }).join("") + "<p class='tag'>[X] = you have it, or it is here. Ask for a project and anything missing that you can do right here is done first.</p>";
   }
 
   function renderJournal(el, n) {
@@ -157,7 +175,7 @@
     var sel = $("order");
     if (!sel.options.length) Object.keys(SS.ORDERS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = SS.ORDERS[k].name; sel.appendChild(o); });
     sel.value = game.order || "REST";
-    $("orderBlurb").textContent = SS.ORDERS[sel.value].blurb;
+    $("orderBlurb").textContent = SS.orderNote(game, sc).replace(/^IF YOU LEAVE: [^(]*/, "") + " " + SS.ORDERS[sel.value].blurb;
   }
 
   function fmtMin(m) { return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + (m % 60) + " MIN" : "") : m + " MIN"; }
@@ -180,12 +198,13 @@
   // ---- acting ----
   function say(text, err) { var r = $("reply"); r.textContent = text || ""; r.className = "reply" + (err ? " err" : ""); }
 
-  function doAction(id, arg) {
+  function doAction(id, arg, times) {
     useSignals();
-    var res = G.perform(game, sc, id, arg);
+    var res = times != null ? SS.repeat(game, sc, id, arg, times) : R.byTarget[id] ? R.make(game, sc, id, arg) : G.perform(game, sc, id, arg);
     save();
     if (!res.ok) { say(res.text, true); return; }
-    say("");
+    // Several steps or repeats: say what was done in one line (the journal has each).
+    say(res.chained ? "Done in " + fmtMin(res.minutes) + ": " + res.steps.map(function (x) { return S.actions.byId[x.id].name.toLowerCase(); }).join(", then ") + "." : times != null && res.count > 1 ? res.text : "");
     render();
   }
 
@@ -194,12 +213,12 @@
     if (p.pick) { var s = suggestions[p.pick - 1]; if (s) doAction(s.id, s.arg); else say("There's no action " + p.pick + ".", true); return; }
     if (p.cmd) { openTab(p.cmd === "status" ? "journal" : p.cmd); if (p.cmd === "status") say(SS.situation(game, sc)); return; }
     if (p.error) { say(p.error + (p.hint ? " " + p.hint : ""), true); return; }
-    doAction(p.id, p.arg);
+    doAction(p.id, p.arg, p.repeat);
   }
 
   function openTab(name) {
     document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"); });
-    ["journal", "inventory", "map", "help"].forEach(function (t) { $("tab-" + t).hidden = t !== name; });
+    ["journal", "inventory", "map", "notes", "help"].forEach(function (t) { $("tab-" + t).hidden = t !== name; });
   }
 
   // ---- away time ----
@@ -216,7 +235,7 @@
   // ---- wiring ----
   $("acts").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-i]"); if (!b) return;
-    var s = suggestions[+b.dataset.i]; if (s) doAction(s.id, s.arg);
+    var s = suggestions[+b.dataset.i]; if (s) doAction(s.id, s.arg, b.dataset.rep ? +b.dataset.rep : undefined);
   });
   $("prompt").addEventListener("submit", function (e) { e.preventDefault(); var v = $("cmd").value; $("cmd").value = ""; if (v.trim()) onCommand(v); });
   $("order").addEventListener("change", function () { SS.setOrder(game, $("order").value); save(); renderOrder(); });

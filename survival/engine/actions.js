@@ -274,13 +274,13 @@
         c.G.add(g, "flake"); return "A long, sharp flake comes off clean. It will cut wood." + extra;
       } },
     { id: "make_cord", name: "Make bark cord", verbs: ["make cord", "make rope", "twist cord", "bark cord", "cordage"], minutes: 40, fine: true,
-      need: function (g, c) { return res(c, "bark") ? null : "There's no dead bark here that would strip into fibre."; },
-      run: function (g, c, a, r) { if (r() < 0.2 + c.e.fumble) return "The fibres keep breaking. You end up with a tangle."; c.G.add(g, "cord"); return "You strip and twist inner bark into an arm's length of cord."; } },
+      need: function (g, c) { return res(c, "bark") || c.G.has(g, "inner bark") ? null : "You need inner bark: strip it from dead trees in the woods, or carry some with you."; },
+      run: function (g, c, a, r) { if (!res(c, "bark")) c.G.add(g, "inner bark", -1); if (r() < 0.2 + c.e.fumble) return "The fibres keep breaking. You end up with a tangle."; c.G.add(g, "cord"); return "You strip and twist inner bark into an arm's length of cord."; } },
     { id: "make_drill", name: "Make a fire drill", verbs: ["make drill", "make fire drill", "fire drill", "hand drill", "carve drill"], minutes: 45, fine: true,
       need: function (g, c) {
         if (c.G.has(g, "drill")) return "You already have a fire drill.";
         if (!c.G.has(g, "flake")) return "You need something sharp to shape the wood and cut the notch.";
-        return res(c, "softwood") || res(c, "stalks") || res(c, "fuel") ? null : "There's no dry, soft dead wood here.";
+        return res(c, "softwood") || res(c, "stalks") || res(c, "fuel") || c.G.near(g, "fuel") ? null : "You need dry dead wood: there's none here, and you aren't carrying any.";
       },
       run: function (g, c) {
         g.flags.drillQ = res(c, "softwood") ? 1.0 : res(c, "stalks") ? 0.9 : 0.75;
@@ -379,7 +379,7 @@
     { id: "build_hut", name: "Build a debris hut", verbs: ["build hut", "debris hut", "build shelter", "make shelter", "leaf hut", "build a shelter"], minutes: 150,
       need: function (g, c) {
         if (g.shelters[g.zone]) return "You already have a shelter here.";
-        if (!res(c, "ridgepole") && !(g.zone === "clearing")) return "There's nothing here long enough for a ridgepole.";
+        if (!res(c, "ridgepole") && !(g.zone === "clearing") && c.G.near(g, "fuel") < 2) return "You need a ridgepole and ribs: long dead branches grow in wooded places, or bring two armloads of dead wood here.";
         if (c.w.flooded) return "The ground here is under water.";
         return res(c, "leaves") || c.G.near(g, "leaves") >= 10 ? null : T(c, "need_leaves", "You need a lot of leaves: there are none here.");
       },
@@ -388,6 +388,7 @@
         g.shelters[g.zone] = { type: "debris", name: s.name, clo: s.clo, wind: s.wind, rain: s.rain, bed: s.bed };
         if (g.flags.shelterAt == null) g.flags.shelterAt = g.min;
         if (!res(c, "leaves")) c.G.useNear(g, "leaves", 10);
+        if (!res(c, "ridgepole") && g.zone !== "clearing") c.G.useNear(g, "fuel", 2);
         return T(c, "build_hut", "You prop a ridgepole on a stump, lean ribs of dead branches along both sides and heap leaves over it all, arm-deep. It's barely bigger than you, which is the point.");
       } },
     { id: "build_leanto", name: "Build a lean-to", verbs: ["build lean-to", "lean-to", "leanto", "lean to", "build a lean-to"], minutes: 90,
@@ -483,7 +484,7 @@
   // Scenario foods: sc.forage = [{ id, name, verbs, res, item, minutes, n:[min,max], wet, text, none, needLow }]
   function forageActions(sc) {
     return (sc.forage || []).map(function (f) {
-      return { id: f.id, name: f.name, verbs: f.verbs, minutes: f.minutes, gather: true, scenarioOnly: sc.id,
+      return { id: f.id, name: f.name, verbs: f.verbs, minutes: f.minutes, gather: true, scenarioOnly: sc.id, sees: f.res,
         need: function (g, c) {
           if (!res(c, f.res)) return f.notHere || "There's nothing like that here.";
           if (f.needLow && World.tide && World.tide(c.world, g.min) > 0.4) return f.tideHigh || "The tide is in. You'll have to wait for low water.";

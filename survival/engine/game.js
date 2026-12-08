@@ -238,6 +238,7 @@
     var world = worldOf(g, scenario), start = g.min, end = g.min + minutes;
     var inShelter = !!opts.inShelter && !!shelterHere(g, scenario);
     g.inShelter = inShelter;
+    sample(g);
     while (g.min < end && g.body.alive) {
       var dt = Math.min(30, end - g.min), t = g.min;
       startIllnesses(g, t);
@@ -255,6 +256,7 @@
       heal(g, t + dt);
       track(g, t, dt);
       g.min += dt;
+      sample(g);
       if (!g.body.alive) break;
       for (var h = Math.floor(t / 60) + 1; h <= Math.floor(g.min / 60); h++) { checkRescue(g, scenario, h); if (g.over) break; }
       if (g.over) break;
@@ -298,6 +300,23 @@
       }
       if (i.healMin != null && t >= i.healMin) { i.healed = true; log(g, i.kind === "SPRAINED ANKLE" ? "Your ankle takes your weight again." : i.kind === "BLISTERED FEET" ? "The blisters on your feet have dried and toughened." : "The cut on your hand has closed.", i.healMin); }
     });
+  }
+
+  // Body readings every half hour (last 3 h) for the trend arrows on the screen.
+  function sample(g) {
+    var h = g.hist || (g.hist = []), last = h[h.length - 1];
+    if (last && g.min - last.min < 30) return;
+    h.push({ min: g.min, c: Math.round(g.body.coreC * 100) / 100, w: Math.round(g.body.waterShortL * 100) / 100, wet: Math.round(g.body.wetPct) });
+    if (h.length > 7) h.shift();
+  }
+  // -1 / 0 / +1 for body temperature, water in you and wetness over the last hour or so.
+  function trend(g) {
+    var h = g.hist || [], now = { c: g.body.coreC, w: g.body.waterShortL, wet: g.body.wetPct }, ref = null;
+    for (var i = h.length - 1; i >= 0; i--) { if (g.min - h[i].min >= 60) { ref = h[i]; break; } }
+    if (!ref && h.length) ref = h[0];
+    if (!ref || g.min - ref.min < 20) return { temp: 0, water: 0, wet: 0 };
+    var sgn = function (d, eps) { return d > eps ? 1 : d < -eps ? -1 : 0; };
+    return { temp: sgn(now.c - ref.c, 0.1), water: sgn(ref.w - now.w, 0.1), wet: sgn(now.wet - ref.wet, 3) };
   }
 
   function track(g, t, dt) {
@@ -382,19 +401,18 @@
     if (!def || (def.scenarioOnly && def.scenarioOnly !== scenario.id)) return { ok: false, text: "There is no action " + id + "." };
     var world = worldOf(g, scenario);
     var c = ctx(g, scenario, world);
-    var why = def.need ? def.need(g, c, arg) : null;
-    if (!why && def.fine && c.w.dark && fireAt(g, g.zone) === "none" && !(id === "light_fire" && g.lighter && g.lighter.uses > 0)) why = "It is too dark to do that without a fire.";
-    if (!why && def.fine && !c.e.canFineWork) why = "Your hands are too clumsy and your head too foggy for fine work.";
+    var why = blockedIn(g, c, def, id, arg);
     if (why) return { ok: false, text: why, minutes: 0 };
     var before = g.min, logFrom = g.journal.length;
     var r = function (key) { return World.roll(g.seed, "act", g.n, id, key || ""); };
     var text;
     g.actions.push(arg != null ? [id, arg] : [id]);
     // A confused or exhausted mind slips now and then.
-    var slip = (c.e.confused || g.body.sleepOwedH >= Body.C.SLEEP_SPENT) && !def.fixedTime && r("slip") < 0.15;
+    var spent = g.body.sleepOwedH >= Body.C.SLEEP_SPENT;
+    var slip = (c.e.confused || spent) && !def.fixedTime && r("slip") < 0.15;
     if (slip) {
       advance(g, scenario, 15, "rest");
-      text = g.over ? null : "You meant to " + def.name.toLowerCase() + ", but you lose the thread and find yourself sitting, staring at nothing.";
+      text = g.over ? null : (c.e.confused && !spent ? "Your thinking is muddled. " : "You are exhausted. ") + "You meant to " + def.name.toLowerCase() + ", but you lose the thread and find yourself sitting, staring at nothing. (15 minutes lost.)";
     } else if (def.travel) {
       text = def.travel(g, c, arg, r);
     } else {
@@ -410,6 +428,21 @@
     if (text) log(g, text);
     if (g.over && g.over.result === "DEAD" && !g.over.logged) { g.over.logged = true; log(g, deathText(g.over.cause)); }
     return { ok: true, text: text, minutes: g.min - before, journal: g.journal.slice(logFrom), over: g.over };
+  }
+
+  // Why an action can't be done right now (null = it can): its own needs, light, steady hands.
+  function blockedIn(g, c, def, id, arg) {
+    var why = def.need ? def.need(g, c, arg) : null;
+    if (!why && def.fine && c.w.dark && fireAt(g, g.zone) === "none" && !(id === "light_fire" && g.lighter && g.lighter.uses > 0)) why = "It is too dark to do that without a fire.";
+    if (!why && def.fine && !c.e.canFineWork) why = "Your hands are too clumsy and your head too foggy for fine work.";
+    return why;
+  }
+  function blocked(g, scenario, id, arg) {
+    var A = node ? require("./actions.js") : S.actions;
+    if (current !== scenario.id) registerScenario(scenario);
+    var def = A.byId[id];
+    if (!def || (def.scenarioOnly && def.scenarioOnly !== scenario.id)) return "There is no action " + id + ".";
+    return blockedIn(g, ctx(g, scenario, worldOf(g, scenario)), def, id, arg);
   }
 
   function deathText(cause) {
@@ -458,7 +491,7 @@
 
   var api = {
     ITEMS: ITEMS, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
-    newGame: newGame, registerScenario: registerScenario, perform: perform, advance: advance, levelOf: levelOf, findability: findability, spot: spot, deathText: deathText, available: available, status: status,
+    newGame: newGame, registerScenario: registerScenario, perform: perform, blocked: blocked, trend: trend, ctx: ctx, advance: advance, levelOf: levelOf, findability: findability, spot: spot, deathText: deathText, available: available, status: status,
     effects: effects, fireAt: fireAt, fireBurning: fireBurning, shelterHere: shelterHere, fireHeat: fireHeat,
     has: has, add: add, pile: pile, near: near, useNear: useNear, carried: carried, room: room,
     gatherDamp: gatherDamp, mixDamp: mixDamp, log: log, worldOf: worldOf,

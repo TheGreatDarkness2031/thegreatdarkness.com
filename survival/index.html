@@ -33,10 +33,18 @@
   .sit { font-size: 15px; }
   ol.acts { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 10px; }
   @media (max-width: 560px) { ol.acts { columns: 1; } }
-  ol.acts li { break-inside: avoid; margin: 0 0 4px; }
-  ol.acts button { width: 100%; text-align: left; background: #0b120b; color: var(--fg); border: 1px solid var(--line); padding: 6px 8px; }
+  ol.acts li { break-inside: avoid; margin: 0 0 3px; }
+  ol.acts li.grp { color: var(--amber); font-size: 12px; letter-spacing: 2px; margin: 6px 0 3px; break-after: avoid; }
+  ol.acts li.grp:first-child { margin-top: 0; }
+  ol.acts li.rep { display: flex; gap: 4px; }
+  ol.acts li.rep button:first-child { flex: 1; }
+  ol.acts button.x3 { width: auto; flex: none; padding: 4px 6px; color: var(--green); font-size: 13px; }
+  .recipe { margin-bottom: 10px; }
+  .recipe b { color: var(--green); font-weight: normal; letter-spacing: 1px; }
+  .recipe li { color: var(--fg); } .recipe li.ok { color: var(--green); }
+  ol.acts button { width: 100%; text-align: left; background: #0b120b; color: var(--fg); border: 1px solid var(--line); padding: 4px 8px; font-size: 14px; }
   ol.acts button:hover, ol.acts button:focus-visible { border-color: var(--green); color: #fff; }
-  ol.acts .n { color: var(--green); display: inline-block; min-width: 2.4em; }
+  ol.acts .n { color: var(--green); display: inline-block; min-width: 2.2em; }
   ol.acts .m { color: var(--dim); float: right; margin-left: 6px; }
   .prompt { display: flex; gap: 8px; margin-top: 10px; }
   .prompt label { color: var(--green); align-self: center; }
@@ -124,9 +132,15 @@
     <div class="panel">
       <div class="topline" id="topLine"></div>
       <div class="search" id="searchLine"></div>
+      <div class="order">
+        <label for="order">IF YOU LEAVE:</label>
+        <select id="order"></select>
+        <span id="orderBlurb"></span>
+      </div>
     </div>
     <div class="panel awaybox" id="awayBox" hidden>
       <h2 id="awayTitle">WHILE YOU WERE AWAY</h2>
+      <p id="awaySummary" class="sit"></p>
       <div id="awayLines" class="journal"></div>
       <button class="quiet" id="awayClose">OK</button>
     </div>
@@ -148,11 +162,6 @@
             <input id="cmd" type="text" placeholder="type what you want to do, or a number" aria-label="Command">
           </form>
           <div class="reply" id="reply" aria-live="polite"></div>
-          <div class="order">
-            <label for="order">WHILE YOU'RE AWAY:</label>
-            <select id="order"></select>
-            <span id="orderBlurb"></span>
-          </div>
         </div>
       </div>
       <div>
@@ -161,11 +170,13 @@
             <button role="tab" aria-selected="true" data-tab="journal">JOURNAL</button>
             <button role="tab" aria-selected="false" data-tab="inventory">CARRYING</button>
             <button role="tab" aria-selected="false" data-tab="map">MAP</button>
+            <button role="tab" aria-selected="false" data-tab="notes">FIELD NOTES</button>
             <button role="tab" aria-selected="false" data-tab="help">HELP</button>
           </div>
           <div id="tab-journal" class="journal" tabindex="0" aria-label="Journal"></div>
           <div id="tab-inventory" hidden></div>
           <div id="tab-map" hidden></div>
+          <div id="tab-notes" class="journal" hidden></div>
           <div id="tab-help" hidden></div>
         </div>
         <button class="quiet" id="newGameBtn">NEW GAME</button>
@@ -195,6 +206,7 @@
 <script src="/survival/engine/wrackline.js"></script>
 <script src="/survival/engine/game.js"></script>
 <script src="/survival/engine/actions.js"></script>
+<script src="/survival/engine/recipes.js"></script>
 <script src="/survival/engine/session.js"></script>
 <script src="/survival/engine/parser.js"></script>
 <script src="/survival/engine/frictions.js"></script>
