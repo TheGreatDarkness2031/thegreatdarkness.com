@@ -22,16 +22,12 @@ name: Daily briefing
 
 on:
   schedule:
-    # First try 01:00 Central (owner, 2026-12-07): 06:00 UTC = 01:00 CDT,
-    # 07:00 UTC = 01:00 CST. A scheduled run that starts before 01:00 Central
-    # (06:00 UTC in winter) stops at once ("Wait for 01:00 Central").
-    - cron: "0 6 * * *"
-    - cron: "0 7 * * *"
-    # Backups: GitHub delays or drops scheduled runs when busy (the first
-    # 07:40, 2026-12-01, and the one on 2026-12-07 never ran). A day already
-    # filed stops in seconds.
-    - cron: "40 10 * * *"
-    - cron: "40 14 * * *"
+    # Every hour at :07 (owner, 2026-12-08: GitHub skipped both 01:00 tries
+    # on 2026-12-08 and the one on 2026-12-07). The first run from 01:00
+    # Central files the day; a run in the 00:00 Central hour stops at once
+    # ("Wait for 01:00 Central"), and every later run finds the day already
+    # filed and stops in seconds.
+    - cron: "7 * * * *"
   workflow_dispatch:
     inputs:
       mode:
