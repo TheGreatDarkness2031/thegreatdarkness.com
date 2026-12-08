@@ -32,10 +32,10 @@
     var logAt = g.actions.length;
     var start = g.min, fireAtStart = G.fireAt(g, g.zone);
     while (left > 0 && !g.over) {
-      var dt = Math.min(60 - (g.min % 60) || 60, left);
+      var t0 = g.min;   // the orders' own work counts against the time away too
       var w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
       var fireOrder = order !== "REST";
-      reflexes(g, sc, w, fireOrder);
+      standing(g, sc, w, { away: true, fireOrder: fireOrder });
       if (g.over) break;
       w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
       if (fireOrder && G.fireAt(g, g.zone) !== "none") {
@@ -45,9 +45,9 @@
       }
       if (g.over) break;
       var act = order === "AWAKE" ? "rest" : (w.dark ? "sleep" : "rest");
-      var before = g.min;
-      var evs = G.advance(g, sc, dt, act, { inShelter: true });
-      left -= g.min - before || dt;
+      var dt = Math.min(60 - (g.min % 60) || 60, left - (g.min - t0));
+      var evs = dt > 0 ? G.advance(g, sc, dt, act, { inShelter: true }) : [];
+      left -= g.min - t0 || dt;
       if (order === "SIGNAL" && !g.over && g.signals.pile === g.zone && G.fireAt(g, g.zone) !== "none" &&
           evs.some(function (e) { return e.id === "SEARCH_AIRCRAFT"; })) G.perform(g, sc, "light_signal");
       if (!g.over) {
@@ -65,26 +65,178 @@
     return { minutes: g.min - start, lines: lines, journal: journal, summary: awaySummary(g, sc, g.min - start, fireAtStart, journal) };
   }
 
-  // What anyone would do without thinking (owner-approved 2026-12-07): wrap up when
-  // cold or at night, drink water within reach when thirsty, put wood on a dying
-  // fire when cold, and leave rocks the rising tide will cut off. Nothing clever: no
-  // trips, no building. Each is an ordinary action, so it shows in the journal.
-  function reflexes(g, sc, w, fireOrder) {
-    var d = B.describe(g.body), z = sc.zones[g.zone];
-    // Water coming back in around the rocks: leave while the way is still open
-    // (it closes at about half tide), not when it is already cut off.
+  // ---- standing orders (owner, 2026-12-08: "just build it") ----
+  // Policies the player sets once; they run while you WAIT and while you are away.
+  // Each only does what you could do by hand, through the real actions (G.perform),
+  // so time, wood and the body follow the ordinary rules. All on by default; the
+  // defaults are the reflexes the away time had before (2026-12-07), plus fetching
+  // wood by day and walking to cover before rain.
+  var STANDING = [
+    { key: "fire", name: "KEEP THE FIRE FED", blurb: "Wood on the fire when it burns low. Asleep under REST IN SHELTER: only when you wake cold." },
+    { key: "wood", name: "GATHER WOOD WHEN LOW", blurb: "By day, with a fire here and under 2 hours of wood stacked, fetch an armload. Away: only while tending the fire." },
+    { key: "drink", name: "DRINK WHEN THIRSTY", blurb: "When there is water here or you carry some." },
+    { key: "wrap", name: "BLANKET BY TEMPERATURE", blurb: "Wrap up when cold or at night; take it off when warm by day.", blanket: true },
+    { key: "shelter", name: "TAKE COVER FROM RAIN", blurb: "Rain coming and no cover here: by day, walk to known cover within 30 minutes." }
+  ];
+  var STAND_KEY = {};
+  STANDING.forEach(function (s) { STAND_KEY[s.key] = s; });
+  var WOOD_LOW = 90;   // minutes of fire stacked: under this the wood order fetches more
+  function standingFor(sc) { return STANDING.filter(function (s) { return !s.blanket || (sc.start.inv || {}).blanket; }); }
+  function ordersOf(g) { var o = {}; STANDING.forEach(function (s) { o[s.key] = !(g.orders && g.orders[s.key] === false); }); return o; }
+  // Changing an order is a logged entry, so a replay applies it at the same moment.
+  function setStanding(g, key, on) {
+    if (!STAND_KEY[key] || g.over) return false;
+    on = !!on;
+    if (ordersOf(g)[key] === on) return false;
+    g.orders = g.orders || {};
+    g.orders[key] = on;
+    g.actions.push(["~stand", key, on]);
+    return true;
+  }
+
+  // Open-sky rain now ("now") or within `ahead` minutes ("soon"), else null.
+  function rainSoon(g, sc, ahead) {
     var wd = G.worldOf(g, sc);
-    if (z.tidal && W.tide && W.tide(wd, g.min) >= 0.15 && W.tide(wd, g.min + 30) > W.tide(wd, g.min)) {
+    for (var t = 0; t <= ahead; t += 5) if (W.openWeather(wd, g.min + t).rain > 0) return t === 0 ? "now" : "soon";
+    return null;
+  }
+  // The nearest known shelter or overhang within 30 minutes' walk (never tidal rocks).
+  function nearestCover(g, sc) {
+    var best = null;
+    g.known.forEach(function (z) {
+      if (z === g.zone || sc.zones[z].tidal || !(g.shelters[z] || sc.zones[z].overhang)) return;
+      if (G.blocked(g, sc, "go", z)) return;
+      var m = estimate(g, sc, "go", z);
+      if (m != null && m <= 30 && (!best || m < best.m)) best = { z: z, m: m };
+    });
+    return best && best.z;
+  }
+  function tideTurning(g, sc) {
+    var z = sc.zones[g.zone], wd = G.worldOf(g, sc);
+    return !!(z.tidal && W.tide && W.tide(wd, g.min) >= 0.15 && W.tide(wd, g.min + 30) > W.tide(wd, g.min));
+  }
+
+  // One pass of the standing orders. ctx: { away, fireOrder (the away order tends
+  // the fire itself) }. Returns what they did and whether something happened meanwhile.
+  function standing(g, sc, w, ctx) {
+    ctx = ctx || {};
+    var o = ordersOf(g), out = { journal: [], did: [], event: false, light: false };
+    var run = function (id, arg) {
+      var r = G.perform(g, sc, id, arg);
+      if (!r.ok) return r;
+      var lj = r.journal || [];
+      out.did.push(id);
+      out.journal = out.journal.concat(lj);
+      if (lj.filter(function (j) { return !j.light; }).length > (r.text ? 1 : 0)) out.event = true;
+      if (lj.some(function (j) { return j.light; })) out.light = true;
+      return r;
+    };
+    var d = B.describe(g.body);
+    // Away: water coming back in around the rocks: leave while the way is still open
+    // (it closes at about half tide), not when it is already cut off. (A wait stops instead.)
+    if (ctx.away && tideTurning(g, sc)) {
       var to = sc.links.map(function (l) { return l[0] === g.zone ? l[1] : l[1] === g.zone ? l[0] : null; })
         .filter(function (id) { return id && !sc.zones[id].tidal; })[0];
-      if (to && !G.blocked(g, sc, "go", to)) { if (g.known.indexOf(to) < 0) g.known.push(to); G.perform(g, sc, "go", to); if (g.over) return; d = B.describe(g.body); }
+      if (to && !G.blocked(g, sc, "go", to)) { if (g.known.indexOf(to) < 0) g.known.push(to); run("go", to); if (g.over) return out; d = B.describe(g.body); }
     }
-    if (G.has(g, "blanket") && !g.wrapped && (d.temp !== "OK" || w.dark)) G.perform(g, sc, "wrap");
-    if (d.water !== "OK" && !G.blocked(g, sc, "drink")) G.perform(g, sc, "drink");
-    if (g.over) return;
-    var f = g.fires[g.zone];
-    if (!fireOrder && d.temp !== "OK" && G.fireAt(g, g.zone) !== "none" && f.fuelMin < 30 && G.woodMin(g) > 0) G.perform(g, sc, "feed_fire");
+    if (o.shelter && !w.dark && !G.shelterHere(g, sc) && rainSoon(g, sc, 30)) {
+      var cover = nearestCover(g, sc);
+      if (cover) { run("go", cover); if (g.over) return out; d = B.describe(g.body); w = W.conditions(G.worldOf(g, sc), g.zone, g.min); }
+    }
+    if (o.wrap && G.has(g, "blanket")) {
+      if (!g.wrapped && (d.temp !== "OK" || w.dark)) run("wrap");
+      else if (g.wrapped && !w.dark && d.temp === "OK" && g.body.coreC >= 37.2 && w.airC >= 15 && !(w.rain > 0)) run("unwrap");
+    }
+    if (o.drink && d.water !== "OK" && !G.blocked(g, sc, "drink")) run("drink");
+    if (g.over) return out;
+    // The fire: the away orders TEND / AWAKE / SIGNAL tend it themselves; asleep under
+    // REST you only get up for it when cold; while you wait you keep it going.
+    var f = g.fires[g.zone], fire = G.fireAt(g, g.zone);
+    if (o.fire && fire !== "none" && !(ctx.away && ctx.fireOrder) && f.fuelMin < (ctx.away ? 30 : 40) && G.woodMin(g) > 0 &&
+        (!ctx.away || d.temp !== "OK") && !G.blocked(g, sc, "feed_fire")) run("feed_fire");
+    if (g.over) return out;
+    w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
+    // One armload per half-hour piece of a wait; up to two in an hour away (a fire eats about 1.3 an hour).
+    for (var k = 0; k < (ctx.away ? 2 : 1) && !g.over; k++) {
+      if (k) w = W.conditions(G.worldOf(g, sc), g.zone, g.min);
+      if (!(o.wood && !w.dark && G.fireAt(g, g.zone) !== "none" && G.woodMin(g) < WOOD_LOW && (!ctx.away || ctx.fireOrder) && !G.blocked(g, sc, "gather_wood"))) break;
+      if (!run("gather_wood").ok) break;
+    }
+    return out;
   }
+  // The old name (away time before 2026-12-08).
+  function reflexes(g, sc, w, fireOrder) { return standing(g, sc, w, { away: true, fireOrder: fireOrder }); }
+
+  // ---- WAIT: let the hours pass ----
+  // In half-hour pieces (a hidden "wait" action each, so the log replays exactly);
+  // the standing orders run before each piece. It stops and hands back for anything
+  // that needs a choice: an event, a light warning, the body getting worse in a way
+  // the orders can't fix, rain coming with no cover, the fire running out of wood,
+  // the tide turning. "until something happens" stops at 12 hours anyway.
+  var WAIT_CAP = 12 * 60, WAIT_STEP = 30;
+  var RANK = { temp: ["OK", "COLD", "SHIVERING", "HYPOTHERMIC", "SEVERE HYPOTHERMIA"], wet: ["DRY", "DAMP", "WET", "SOAKED"], water: ["OK", "THIRSTY", "DEHYDRATED", "SEVERELY DEHYDRATED"],
+    sleep: ["RESTED", "TIRED", "EXHAUSTED", "SPENT"], food: ["OK", "HUNGRY", "WEAK FROM HUNGER", "VERY WEAK FROM HUNGER", "STARVING", "WASTING"] };
+  var RAIN_NOTICE = /^(It starts to rain\.|The rain settles in|The rain stops\.|Snowflakes start|The snow comes thick|The snow stops\.)/;
+  function woodTrouble(g) {
+    var fire = G.fireAt(g, g.zone);
+    return fire !== "none" && (fire === "embers" || g.fires[g.zone].fuelMin < 40) && G.woodMin(g) === 0;
+  }
+  // Why the body change means stopping (null = keep waiting, or an order will see to it).
+  function bodyStop(g, sc, d0, d1, o) {
+    var up = function (k) { return RANK[k].indexOf(d1[k]) > RANK[k].indexOf(d0[k]); };
+    if (up("temp") && !(o.wrap && G.has(g, "blanket") && !g.wrapped)) return "You stop: you're " + d1.temp.toLowerCase() + ".";
+    if (up("wet") && d1.wet !== "DAMP") return "You stop: you're " + d1.wet.toLowerCase() + ".";
+    if (up("water") && !(o.drink && !G.blocked(g, sc, "drink"))) return "You stop: you're " + d1.water.toLowerCase() + ".";
+    if (up("sleep")) return "You stop: you're " + d1.sleep.toLowerCase() + ".";
+    if (up("food")) return "You stop: you're " + d1.food.toLowerCase() + ".";
+    return null;
+  }
+  // how: minutes (60, 180, ...) or "event" / nothing = until something happens.
+  function wait(g, sc, how) {
+    if (g.over) return { ok: false, text: "The game is over." };
+    if (tideTurning(g, sc)) return { ok: false, text: "The sea is coming back in around the rocks. This is no place to sit and wait.", minutes: 0 };
+    var untilEvent = !(+how > 0);
+    var total = untilEvent ? WAIT_CAP : Math.max(15, Math.min(WAIT_CAP, Math.round(+how)));
+    var before = g.min, n0 = g.actions.length, journal = [], stop = "", o = ordersOf(g);
+    // What you already knew when you sat down (rain on its way, a fire short of wood) is not a reason to stop.
+    var rain0 = !!rainSoon(g, sc, WAIT_STEP), wood0 = woodTrouble(g), dRef = B.describe(g.body);
+    while (!g.over && g.min - before < total) {
+      if (tideTurning(g, sc)) { stop = "You stop: the sea is coming back in around the rocks."; break; }
+      var st = standing(g, sc, W.conditions(G.worldOf(g, sc), g.zone, g.min), {});
+      journal = journal.concat(st.journal);
+      if (g.over) break;
+      if (st.event) { stop = "You stop: something has happened."; break; }
+      if (st.light) { stop = "You stop and look at the light."; break; }
+      if (g.min - before >= total) break;
+      if (!G.shelterHere(g, sc) && !rain0 && rainSoon(g, sc, WAIT_STEP)) { stop = "You stop: rain is coming."; break; }
+      if (!wood0 && woodTrouble(g)) { stop = "You stop: the fire is burning low and there's no wood here."; break; }
+      var r = G.perform(g, sc, "wait", Math.min(WAIT_STEP, total - (g.min - before)));
+      if (!r.ok) { stop = r.text; break; }
+      var lj = r.journal || [];
+      journal = journal.concat(lj);
+      if (g.over) break;
+      var covered = o.shelter && G.shelterHere(g, sc);
+      var ev = lj.filter(function (j) { return !j.light && !(covered && RAIN_NOTICE.test(j.text)); })[0];
+      if (ev) { stop = RAIN_NOTICE.test(ev.text) && !G.shelterHere(g, sc) ? "You stop: rain, and no cover here." : "You stop: something has happened."; break; }
+      if (lj.some(function (j) { return j.light; })) { stop = "You stop and look at the light."; break; }
+      var d1 = B.describe(g.body), why = bodyStop(g, sc, dRef, d1, o);
+      if (why) { stop = why; break; }
+      dRef = d1;
+      rain0 = rain0 && !!rainSoon(g, sc, WAIT_STEP);   // once the rain has passed, new rain counts again
+      wood0 = wood0 && woodTrouble(g);
+    }
+    var waited = g.min - before;
+    if (g.actions.length === n0) return { ok: false, text: (stop ? stop.replace(/^You stop: /, "Not now: ") : "You can't wait now."), minutes: 0 };
+    var text = null;
+    if (!g.over) {
+      text = "You wait " + fmt(waited) + "." + (stop ? " " + stop : untilEvent ? " Nothing has needed you." : "");
+      note(g, text);
+      journal.push(g.journal[g.journal.length - 1]);
+    }
+    return { ok: true, text: text, minutes: waited, journal: journal, over: g.over, stop: stop, waited: true };
+  }
+  // A line in the story that is not an action's own (logged, so a replay writes it too).
+  function note(g, text) { G.log(g, text); g.actions.push(["~note", text]); }
 
   var FEEL = { OK: "warm enough", COLD: "cold", SHIVERING: "shivering", HYPOTHERMIC: "dangerously cold", "SEVERE HYPOTHERMIA": "dying of cold" };
   function awaySummary(g, sc, minutes, fireAtStart, journal) {
@@ -100,6 +252,8 @@
     var wet = d.wet === "DRY" ? "dry" : d.wet.toLowerCase();
     out.push("You're " + feel + (d.temp === "OK" ? " and " : wet === "dry" ? " but " : " and ") + wet + ".");
     if (d.water !== "OK") out.push("You're " + d.water.toLowerCase() + ".");
+    var fetched = journal.filter(function (j) { return /drag in an armload|drag back an armload/.test(j.text); }).length;
+    if (fetched) out.push("You fetched " + fetched + (fetched === 1 ? " armload" : " armloads") + " of wood.");
     return out.join(" ");
   }
 
@@ -194,7 +348,8 @@
       function (g) { return g.signals.pile === g.zone ? "LIGHT SIGNAL" : "SIGNAL FIRE"; }],
     ["SIGNALS", "GROUND MARKER", "make_marker"], ["SIGNALS", "FLASH MIRROR", "flash_mirror"], ["SIGNALS", "WHISTLE", "blow_whistle"],
     ["BODY", "WRAP UP", function (g) { return g.wrapped ? "unwrap" : "wrap"; }, function (g) { return g.wrapped ? "UNWRAP" : "WRAP UP"; }],
-    ["BODY", "DRY BY FIRE", "dry_by_fire"], ["BODY", "CLEAN CUT", "treat_cut"], ["BODY", "REST", "rest"], ["BODY", "SLEEP", "sleep"]
+    ["BODY", "DRY BY FIRE", "dry_by_fire"], ["BODY", "CLEAN CUT", "treat_cut"], ["BODY", "REST", "rest"], ["BODY", "SLEEP", "sleep"],
+    ["BODY", "WAIT", "wait"]   // added 2026-12-08 at the end, so no other number moved
   ];
   function resAnywhere(sc, key) {
     return Object.keys(sc.zones).some(function (z) { var r = sc.zones[z].res || {}; return key === "logs" ? (r.ridgepole || r.fuel >= 20) : r[key]; });
@@ -227,10 +382,13 @@
       var ok = !why || (R && R.byTarget[id] && R.feasible(g, sc, id, 0));
       if (key && !resHere(sc, g.zone, key)) ok = false;   // gathering: only what is here
       var def = A.byId[id];
-      var mins = estimate(g, sc, id);
-      return { n: i + 1, id: id, arg: null, group: sl[0], label: label, minutes: mins, enabled: !!ok, repeat: !!(def && def.gather), afterDark: endsAfterDark(dl, mins) };
+      var mins = id === "wait" ? WAIT_CAP : estimate(g, sc, id);
+      // Ending after dark is the point of sleeping, resting and waiting: no mark there.
+      return { n: i + 1, id: id, arg: null, group: sl[0], label: label, minutes: mins, enabled: !!ok, repeat: !!(def && def.gather), wait: id === "wait",
+               afterDark: !NO_DARK_MARK[id] && endsAfterDark(dl, mins) };
     });
   }
+  var NO_DARK_MARK = { sleep: true, rest: true, wait: true };
   // Doing it now would end after dark: it is light now and its time runs past
   // sunset (or, in the last twilight after sunset, past the fall of dark).
   // A mark on the button only; nothing is dimmed or blocked.
@@ -403,11 +561,14 @@
   }
 
   // Rebuild a game from seed + level + action log (bug reports, tests).
-  function replay(sc, seed, level, actions) {
-    var g = G.newGame(sc, seed, level);
+  function replay(sc, seed, level, actions) { return replayOnto(G.newGame(sc, seed, level), sc, actions); }
+  // The same, onto a game already set up (tests that start from a prepared camp).
+  function replayOnto(g, sc, actions) {
     actions.forEach(function (a) {
       if (a[0] === "~away") runAway(g, sc, a[1], a[2]);
       else if (a[0] === "~order") setOrder(g, a[1]);
+      else if (a[0] === "~stand") setStanding(g, a[1], a[2]);
+      else if (a[0] === "~note") { G.log(g, a[1]); g.actions.push(a); }
       else if (a[0] === "~friction") { (node ? require("./frictions.js") : root.SURVIVAL.frictions).record(g, a[1], a[2], a[3]); g.actions.push(a); }
       else G.perform(g, sc, a[0], a[1]);
     });
@@ -416,8 +577,9 @@
 
   function setOrder(g, order) { if (ORDERS[order] && g.order !== order) { g.order = order; g.actions.push(["~order", order]); } }
 
-  var api = { ORDERS: ORDERS, replay: replay, setOrder: setOrder, runAway: runAway, applyAway: applyAway, searchLine: searchLine, situation: situation, estimate: estimate,
-              suggestions: suggestions, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, dayBar: dayBar, endsAfterDark: endsAfterDark, orderNote: orderNote, reflexes: reflexes, inventory: inventory, map: map, epilogue: epilogue, score: score };
+  var api = { ORDERS: ORDERS, replay: replay, replayOnto: replayOnto, setOrder: setOrder, runAway: runAway, applyAway: applyAway, searchLine: searchLine, situation: situation, estimate: estimate,
+              suggestions: suggestions, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, dayBar: dayBar, endsAfterDark: endsAfterDark, orderNote: orderNote, reflexes: reflexes,
+              STANDING: STANDING, standingFor: standingFor, ordersOf: ordersOf, setStanding: setStanding, standing: standing, wait: wait, WAIT_CAP: WAIT_CAP, inventory: inventory, map: map, epilogue: epilogue, score: score };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.session = api; }
 })(this);

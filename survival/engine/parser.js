@@ -13,7 +13,8 @@
   var FILLER = ["the", "a", "an", "some", "my", "to", "up", "for", "please", "i", "want", "will", "try", "and", "then", "of", "more", "out", "over", "into", "in", "at", "on", "with", "go", "back"];
   var CMDS = {
     help: ["help", "?", "commands", "what can i do"], inventory: ["inventory", "inv", "i", "items", "pack", "pockets"],
-    map: ["map", "places"], journal: ["journal", "log", "history"], status: ["status", "health", "how am i", "condition"]
+    map: ["map", "places"], journal: ["journal", "log", "history"], status: ["status", "health", "how am i", "condition"],
+    orders: ["orders", "order", "standing orders", "standing order"]
   };
   // Zone words (the scenario's names plus everyday words for them).
   var ZONE_WORDS = {
@@ -75,6 +76,8 @@
     return null;
   }
 
+  function minutesTo(g, sc, hhmm) { var K = node ? require("./clock.js") : root.SURVIVAL.clock; return K.minutesUntil(sc, g.min, hhmm); }
+
   // Score each action by its verb phrases: every word of a phrase found in order.
   function matchAction(t, sc) {
     var tw = t.split(" "), best = null;
@@ -96,6 +99,22 @@
     if (!t) return { error: "Type what you want to do, or pick a number." };
     if (/^\d+$/.test(t)) return { pick: +t };
     for (var c in CMDS) if (CMDS[c].indexOf(t) >= 0) return { cmd: c };
+
+    // Standing orders by name: "order wood off", "orders fire on".
+    var so = /^(?:standing )?orders? (\w+)(?: \w+)* (on|off)$/.exec(t);
+    if (so) {
+      var key = { fire: "fire", feed: "fire", wood: "wood", gather: "wood", firewood: "wood", drink: "drink", water: "drink",
+        blanket: "wrap", wrap: "wrap", shelter: "shelter", cover: "shelter", rain: "shelter" }[so[1]];
+      return key ? { stand: key, on: so[2] === "on" } : { error: "There's no order called that.", hint: "Orders: fire, wood, drink, blanket, shelter. For example: order wood off." };
+    }
+    // WAIT: "wait", "wait 3 hours", "wait until something happens", "wait until dark".
+    if (/^(wait|let the hours pass|pass (the )?time)\b/.test(t)) {
+      var wm = duration(t);
+      if (wm) return { id: "wait", arg: wm };
+      if (/\b(until|till|til) (dark|sunset|night)\b/.test(t)) return { id: "wait", arg: Math.max(15, minutesTo(g, sc, sc.sunset)) };
+      if (/\b(until|till|til) (dawn|morning|light|sunrise|daylight)\b/.test(t)) return { id: "wait", arg: Math.max(15, minutesTo(g, sc, sc.sunrise)) };
+      return { id: "wait", arg: "event" };
+    }
 
     // Repeats: "gather wood x4", "4 times", "until dark".
     var rep = null, rm = /\bx\s*(\d+)\b|\b(\d+)\s*(?:x|times)\b/.exec(t);
@@ -147,8 +166,10 @@
     "WATER AND FOOD: drink, fill the bowl, boil water, eat, cook",
     "SHELTER: make a bed of leaves, build a debris hut, build a lean-to, thicken the shelter",
     "BODY: wrap up in the blanket, rest <time>, sleep <hours>, dry off by the fire, clean the cut",
+    "WAITING: wait (until something needs you, up to 12 hours), wait 1 hour, wait 3 hours, wait until dark. Your standing orders run while you wait; it stops for anything that needs a choice and says why.",
+    "ORDERS: standing orders (keep the fire fed, gather wood when low, drink when thirsty, blanket by temperature, take cover from rain) run while you wait and while you are away. Set them under ORDERS, or type: order wood off.",
     "SIGNALS: build a signal fire, light the signal fire, make a ground marker, flash a mirror, blow a whistle",
-    "SCREENS: inventory, map, journal, status, help"
+    "SCREENS: orders, inventory, map, journal, status, help"
   ];
 
   var api = { parse: parse, HELP: HELP, words: words };

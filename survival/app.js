@@ -146,9 +146,11 @@
     $("acts").innerHTML = suggestions.map(function (s, i) {
       var head = s.group !== grp ? "<li class='grp'>" + esc(s.group) + "</li>" : "";
       grp = s.group;
-      var rep = s.repeat && s.enabled;
-      return head + "<li" + (rep ? " class='rep'" : "") + "><button data-i='" + i + "'" + (s.enabled ? "" : " class='dim'") + (s.afterDark ? " title='" + AFTER_DARK + "'" : "") + "><span class='n'>" + s.n + "</span>" + esc(s.label) +
-        (s.minutes ? "<span class='m'>" + darkMark(s) + fmtShort(s.minutes) + "</span>" : "") + "</button>" +
+      var rep = s.repeat && s.enabled, wt = s.wait && s.enabled;
+      return head + "<li" + (rep || wt ? " class='rep'" : "") + "><button data-i='" + i + "'" + (s.enabled ? "" : " class='dim'") + (s.afterDark ? " title='" + AFTER_DARK + "'" : "") + "><span class='n'>" + s.n + "</span>" + esc(s.label) +
+        (s.wait ? "<span class='m'>" + (s.enabled ? "UNTIL" : "") + "</span>" : s.minutes ? "<span class='m'>" + darkMark(s) + fmtShort(s.minutes) + "</span>" : "") + "</button>" +
+        (wt ? "<button class='x3' data-i='" + i + "' data-wait='60' title='Wait 1 hour (stops early if something needs you)' aria-label='Wait 1 hour'>1h</button>" +
+              "<button class='x3' data-i='" + i + "' data-wait='180' title='Wait 3 hours (stops early if something needs you)' aria-label='Wait 3 hours'>3h</button>" : "") +
         (rep ? "<button class='x3' data-i='" + i + "' data-rep='3' title='Do it 3 times (stops early if something happens)' aria-label='" + esc(s.label) + " three times'>x3</button>" : "") + "</li>";
     }).join("");
     places = SS.places(game, sc);
@@ -156,6 +158,7 @@
       return "<button data-p='" + i + "'" + (p.enabled ? "" : " class='dim'") + (p.afterDark ? " title='" + AFTER_DARK + "'" : "") + ">" + esc(p.label) + " <span class='m'>" + darkMark(p) + fmtShort(p.minutes) + "</span></button>";
     }).join("") : "<span class='tag'>no other places known yet</span>");
     renderOrder();
+    renderStanding();
     renderFeed();
     renderJournal($("tab-journal"), 100000);
     $("tab-inventory").innerHTML = "<ul class='plain'>" + SS.inventory(game).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
@@ -209,6 +212,15 @@
     el.scrollTop = el.scrollHeight;
   }
 
+  // ORDERS: standing orders, on/off. They run while you WAIT and while you are away.
+  function renderStanding() {
+    var on = SS.ordersOf(game), list = SS.standingFor(sc);
+    $("ordersBtn").textContent = "ORDERS " + list.filter(function (o) { return on[o.key]; }).length + "/" + list.length;
+    $("tab-orders").innerHTML = "<ul class='plain orders'>" + list.map(function (o) {
+      return "<li><label><input type='checkbox' data-stand='" + o.key + "'" + (on[o.key] ? " checked" : "") + "> <b>" + esc(o.name) + "</b></label><div class='tag'>" + esc(o.blurb) + "</div></li>";
+    }).join("") + "</ul><p class='tag'>Standing orders run while you WAIT and while you are away, using the same actions and time as doing it by hand. WAIT stops and hands back to you when something needs a choice.</p>";
+  }
+
   function renderOrder() {
     var sel = $("order");
     if (!sel.options.length) Object.keys(SS.ORDERS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = SS.ORDERS[k].name; sel.appendChild(o); });
@@ -240,7 +252,7 @@
   function doAction(id, arg, times) {
     useSignals();
     var mark = game.journal.length;
-    var res = times != null ? SS.repeat(game, sc, id, arg, times) : R.byTarget[id] ? R.make(game, sc, id, arg) : G.perform(game, sc, id, arg);
+    var res = id === "wait" ? SS.wait(game, sc, arg) : times != null ? SS.repeat(game, sc, id, arg, times) : R.byTarget[id] ? R.make(game, sc, id, arg) : G.perform(game, sc, id, arg);
     save();
     if (!res.ok) { say(res.text, true); return; }
     feedMark = mark;
@@ -254,13 +266,16 @@
   function onCommand(text) {
     var p = P.parse(text, game, sc);
     if (p.pick) { var s = suggestions[p.pick - 1]; if (s) doAction(s.id, s.arg); else say("There's no action " + p.pick + ".", true); return; }
+    if (p.stand) { var nm = SS.STANDING.filter(function (o) { return o.key === p.stand; })[0];
+      if (!SS.standingFor(sc).some(function (o) { return o.key === p.stand; })) { say("You have nothing to follow that order with.", true); return; }
+      SS.setStanding(game, p.stand, p.on); save(); render(); say(nm.name + ": " + (p.on ? "ON" : "OFF") + "."); return; }
     if (p.cmd) { if (p.cmd === "status") say(SS.situation(game, sc)); else openTab(p.cmd); return; }
     if (p.error) { say(p.error + (p.hint ? " " + p.hint : ""), true); return; }
     doAction(p.id, p.arg, p.repeat);
   }
 
   // CARRYING / MAP / FIELD NOTES / JOURNAL / HELP open in a drawer over the screen.
-  var TAB_TITLES = { inventory: "CARRYING", map: "MAP", notes: "FIELD NOTES", journal: "JOURNAL", help: "HELP" };
+  var TAB_TITLES = { orders: "STANDING ORDERS", inventory: "CARRYING", map: "MAP", notes: "FIELD NOTES", journal: "JOURNAL", help: "HELP" };
   function openTab(name) {
     if (!TAB_TITLES[name]) return;
     if (!$("drawer").hidden && $("drawerTitle").textContent === TAB_TITLES[name]) { closeDrawer(); return; }
@@ -289,7 +304,8 @@
   // ---- wiring ----
   $("acts").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-i]"); if (!b) return;
-    var s = suggestions[+b.dataset.i]; if (s) doAction(s.id, s.arg, b.dataset.rep ? +b.dataset.rep : undefined);
+    var s = suggestions[+b.dataset.i]; if (!s) return;
+    if (b.dataset.wait) doAction("wait", +b.dataset.wait); else doAction(s.id, s.arg, b.dataset.rep ? +b.dataset.rep : undefined);
   });
   $("places").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-p]"); if (!b) return;
@@ -299,6 +315,10 @@
   $("order").addEventListener("change", function () { SS.setOrder(game, $("order").value); save(); renderOrder(); });
   document.querySelectorAll(".bottombar button[data-tab]").forEach(function (b) { b.addEventListener("click", function () { openTab(b.dataset.tab); }); });
   $("drawerClose").addEventListener("click", closeDrawer);
+  $("tab-orders").addEventListener("change", function (e) {
+    var c = e.target.closest("input[data-stand]"); if (!c || !game) return;
+    SS.setStanding(game, c.dataset.stand, c.checked); save(); render();
+  });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("drawer").hidden) { closeDrawer(); $("cmd").focus(); } });
   $("awayClose").addEventListener("click", function () { $("awayBox").hidden = true; });
   $("newGameBtn").addEventListener("click", function () { save(); titleScreen(); });

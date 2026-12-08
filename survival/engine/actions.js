@@ -424,9 +424,13 @@
     { id: "unwrap", name: "Take off the blanket", verbs: ["unwrap", "take off blanket", "remove blanket"], minutes: 1, fixedTime: true, hidden: true,
       need: function (g) { return g.wrapped ? null : "You aren't wrapped in it."; },
       run: function (g) { g.wrapped = false; return "You fold the blanket over your arm."; } },
-    { id: "rest", name: "Rest", verbs: ["rest", "sit", "wait", "sit down", "take a break"], args: "minutes", act: "rest", inShelter: true, fixedTime: true,
+    { id: "rest", name: "Rest", verbs: ["rest", "sit", "sit down", "take a break"], args: "minutes", act: "rest", inShelter: true, fixedTime: true,
       minutes: function (g, c, m) { return clamp(+m || 30, 5, 240); },
       run: function (g, c) { return c.G.shelterHere(g, c.sc) ? "You rest in the shelter." : "You sit and rest."; } },
+    // One piece of a WAIT (session.js wait): time passing, nothing said. Hidden: WAIT is its own menu slot.
+    { id: "wait", name: "Wait", verbs: ["wait", "let the hours pass", "pass time", "pass the time"], args: "minutes", act: "rest", inShelter: true, fixedTime: true, hidden: true,
+      minutes: function (g, c, m) { return clamp(+m || 30, 1, 60); },
+      run: function () { return null; } },
     { id: "sleep", name: "Sleep", verbs: ["sleep", "go to sleep", "lie down", "nap", "get some sleep"], args: "hours", act: "sleep", inShelter: true, fixedTime: true,
       minutes: function (g, c, h) {
         if (+h) return clamp(+h * 60, 30, 720);
