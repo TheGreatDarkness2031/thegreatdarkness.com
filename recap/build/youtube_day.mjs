@@ -1,0 +1,79 @@
+// OER DAILY BRIEFING on YouTube (owner, 2026-12-08: "once the daily brief is
+// uploaded, I want the daily briefing page to update with the link to
+// youtube and not a local copy").
+//
+//   node recap/build/youtube_day.mjs 2026-12-07
+//
+// Uploads recap/out/OER-DAILY-BRIEFING-<day>.mp4 (title + description from
+// recap/data/<day>.json meta, synthetic voice declared) and, when present,
+// the event map Short (-SHORT.mp4, title + caption from -SHORT.txt; silent,
+// no synthetic voice). Writes the ids into the day file (youtube,
+// youtubeShort); a video that already has an id is not uploaded again, so a
+// rerun or rerender never makes a second copy. The site's daily page shows
+// the YouTube player once the day has an id. Same secrets as youtube.mjs.
+// Never prints a token. Exit code 2 = upload failed.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { accessToken, upload, thumbnail } from "./youtube.mjs";
+
+const RECAP = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const OUT = path.join(RECAP, "out");
+
+export function shortText(txt) {
+  const t = String(txt || "").replace(/\r/g, "");
+  const title = ((t.split("TITLE\n")[1] || "").split("\n")[0] || "").trim();
+  const caption = (t.split("CAPTION\n")[1] || "").trim();
+  return { title, caption };
+}
+
+export function dayBody(meta, privacy) {
+  return {
+    snippet: {
+      title: meta.title, description: meta.description + "\n\nhttps://thegreatdarkness.com/recap/?view=daily",
+      tags: meta.tags || [], categoryId: "28", defaultLanguage: "en", defaultAudioLanguage: "en"
+    },
+    status: { privacyStatus: privacy || "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: true, embeddable: true, license: "youtube" }
+  };
+}
+
+export function shortBody(st, privacy) {
+  return {
+    snippet: {
+      title: st.title,
+      description: st.caption + "\n\nhttps://thegreatdarkness.com/map/\n\nIndependent creative project. Not an official alert service.",
+      categoryId: "28", defaultLanguage: "en"
+    },
+    status: { privacyStatus: privacy || "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: false, embeddable: true, license: "youtube" }
+  };
+}
+
+async function main() {
+  const day = String(process.argv[2] || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { console.error("usage: youtube_day.mjs 2026-12-07"); process.exit(1); }
+  const dataFile = path.join(RECAP, "data", day + ".json");
+  const data = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+  const base = "OER-DAILY-BRIEFING-" + day;
+  const privacy = process.env.YT_PRIVACY || "public";
+  const token = await accessToken();
+  if (!data.youtube) {
+    const v = await upload(token, path.join(OUT, base + ".mp4"), dayBody(data.meta, privacy));
+    data.youtube = v.id;
+    fs.writeFileSync(dataFile, JSON.stringify(data, null, 1) + "\n");
+    console.log("briefing uploaded: https://youtu.be/" + v.id + " (" + (v.status && v.status.privacyStatus) + ")");
+    const thumb = path.join(OUT, base + "-THUMB.png");
+    if (fs.existsSync(thumb)) await thumbnail(token, v.id, thumb);
+  }
+  const smp4 = path.join(OUT, base + "-SHORT.mp4"), stxt = path.join(OUT, base + "-SHORT.txt");
+  if (!data.youtubeShort && fs.existsSync(smp4) && fs.existsSync(stxt)) {
+    const st = shortText(fs.readFileSync(stxt, "utf8"));
+    if (st.title) {
+      const v = await upload(token, smp4, shortBody(st, privacy));
+      data.youtubeShort = v.id;
+      fs.writeFileSync(dataFile, JSON.stringify(data, null, 1) + "\n");
+      console.log("short uploaded: https://youtu.be/" + v.id + " (" + (v.status && v.status.privacyStatus) + ")");
+    }
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main().catch((e) => { console.error("STOP: " + e.message); process.exit(2); });

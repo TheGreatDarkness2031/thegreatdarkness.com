@@ -44,7 +44,7 @@ export function videoBody(meta, short, privacy) {
   };
 }
 
-async function accessToken() {
+export async function accessToken() {
   const { YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN } = process.env;
   if (!YT_CLIENT_ID || !YT_CLIENT_SECRET || !YT_REFRESH_TOKEN) throw new Error("YouTube secrets not set");
   const r = await fetch("https://oauth2.googleapis.com/token", {
@@ -57,7 +57,7 @@ async function accessToken() {
   return d.access_token;
 }
 
-async function upload(token, file, body) {
+export async function upload(token, file, body) {
   const size = fs.statSync(file).size;
   const start = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
     method: "POST",
@@ -72,7 +72,7 @@ async function upload(token, file, body) {
   return d;
 }
 
-async function thumbnail(token, id, file) {
+export async function thumbnail(token, id, file) {
   // Needs a verified channel; a refusal leaves YouTube's own frame.
   const r = await fetch("https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=" + encodeURIComponent(id), {
     method: "POST", headers: { authorization: "Bearer " + token, "content-type": "image/png" }, body: fs.readFileSync(file)

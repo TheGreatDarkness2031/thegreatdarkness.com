@@ -4,7 +4,13 @@
 # ?brief=<day>, voiced (Kokoro), drawn (/recap/render/?week=<day>), encoded
 # (ffmpeg, 1920x1080 + thumbnail) and filed as the GitHub Release
 # brief-<day>. Releases older than the newest 7 are deleted. The Publish
-# site workflow builds /recap/?view=daily from those releases. No YouTube.
+# site workflow builds /recap/?view=daily from those releases.
+#
+# YOUTUBE (owner, 2026-12-08): with repository variable YT_UPLOAD = yes the
+# briefing and its Short are uploaded (recap/build/youtube_day.mjs) and their
+# ids saved in the day file; the daily page then shows the YouTube player
+# instead of the site copy. Mode link-youtube notes ids of a hand upload.
+# A failed upload never stops the briefing (the site copy stays).
 #
 # DAILY SHORT (owner, 2026-12-07): after the briefing, that day's event map
 # as a 9:16 clip (recap/build/clips.mjs --daily), filed in the same release
@@ -32,10 +38,16 @@ on:
     inputs:
       mode:
         type: choice
-        options: [publish, dry-run, rerender]
+        options: [publish, dry-run, rerender, link-youtube]
         default: publish
       day:
         description: "Day, e.g. 2026-11-29 (empty = yesterday, Central time)"
+        default: ""
+      youtube_id:
+        description: "link-youtube: the briefing's YouTube id or link"
+        default: ""
+      youtube_short_id:
+        description: "link-youtube: the Short's YouTube id or link"
         default: ""
 
 permissions:
@@ -74,6 +86,26 @@ jobs:
           echo "TAG=brief-$DAY" >> "$GITHUB_ENV"
           echo "BASE=OER-DAILY-BRIEFING-$DAY" >> "$GITHUB_ENV"
           echo "Day $DAY, mode $MODE"
+
+      - name: Link YouTube ids to the day
+        if: env.MODE == 'link-youtube'
+        env:
+          YT_ID: ${{ github.event.inputs.youtube_id }}
+          YT_SHORT_ID: ${{ github.event.inputs.youtube_short_id }}
+        run: |
+          echo "ALREADY=1" >> "$GITHUB_ENV"
+          mkdir -p recap/data
+          gh release download "$TAG" -p "$DAY.json" -D recap/data --clobber
+          node -e '
+            const fs = require("fs"), f = "recap/data/" + process.env.DAY + ".json", d = JSON.parse(fs.readFileSync(f, "utf8"));
+            const id = (s) => { s = String(s || "").trim(); const m = /(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/.exec(s); return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : ""); };
+            const a = id(process.argv[1]), b = id(process.argv[2]);
+            if (!a && !b) { console.error("no YouTube id given"); process.exit(1); }
+            if (a) d.youtube = a; if (b) d.youtubeShort = b;
+            fs.writeFileSync(f, JSON.stringify(d, null, 1) + "\n");
+            console.log("youtube " + (d.youtube || "-") + ", short " + (d.youtubeShort || "-"));' "$YT_ID" "$YT_SHORT_ID"
+          gh release upload "$TAG" "recap/data/$DAY.json" --clobber
+          gh workflow run pages.yml
 
       - name: Wait for 01:00 Central
         if: github.event_name == 'schedule'
@@ -169,6 +201,18 @@ jobs:
           else
             gh release create "$TAG" $FILES --title "$TITLE" --notes "Daily briefing for $DAY (site only)." --latest=false
           fi
+
+      - name: Upload to YouTube
+        if: ((env.MODE == 'publish' && env.ALREADY != '1') || env.MODE == 'rerender') && vars.YT_UPLOAD == 'yes'
+        continue-on-error: true
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY || 'public' }}
+        run: |
+          node recap/build/youtube_day.mjs "$DAY" || echo "::warning::YouTube upload failed; the site copy stays"
+          gh release upload "$TAG" "recap/data/$DAY.json" --clobber
 
       # Only the newest 7 daily briefings stay (owner). Weekly releases are never touched.
       - name: Remove briefings older than 7 days

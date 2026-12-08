@@ -54,6 +54,7 @@ export function entryForDay(release, data) {
     day: key, from: data.summary.from, to: data.summary.to, title: data.meta.title,
     published: release.published_at || release.created_at || "", release: release.html_url || "",
     video: asset(base + ".mp4"), thumb: asset(base + "-THUMB.png"),
+    youtube: data.youtube || "", youtubeShort: data.youtubeShort || "",
     peaks: data.summary.monitors.map((m) => [m.name, m.color, m.peak])
   };
 }

@@ -119,14 +119,26 @@
     var url = new URL(location.href);
     if (url.searchParams.get("day") !== w.day) { url.searchParams.set("day", w.day); history.replaceState(null, "", url); }
     var mid = Date.parse(w.from) + 43200000;
-    var video = w.video ? '<video controls preload="none" playsinline' + (w.thumb ? ' poster="' + esc(w.thumb) + '"' : "") + ' src="' + esc(w.video) + '" aria-label="' + esc(w.title) + '"></video>' : "";
-    var links = w.video ? ['<a href="' + esc(w.video) + '">[ DOWNLOAD VIDEO (MP4) ]</a>'] : [];
+    // On YouTube (owner, 2026-12-08): the YouTube player and links replace the site copy.
+    var yt = !!w.youtube;
+    var video = yt ? '<div class="frame" id="vframe"><div><button class="play" id="play" type="button">&#9654; PLAY BRIEFING</button>' +
+        '<div class="hint">PLAYS FROM YOUTUBE (LOADED ONLY WHEN PRESSED)</div></div></div>'
+      : w.video ? '<video controls preload="none" playsinline' + (w.thumb ? ' poster="' + esc(w.thumb) + '"' : "") + ' src="' + esc(w.video) + '" aria-label="' + esc(w.title) + '"></video>' : "";
+    var links = [];
+    if (yt) links.push('<a href="https://www.youtube.com/watch?v=' + esc(w.youtube) + '" rel="noopener" target="_blank">[ WATCH ON YOUTUBE ]</a>');
+    if (w.youtubeShort) links.push('<a href="https://www.youtube.com/shorts/' + esc(w.youtubeShort) + '" rel="noopener" target="_blank">[ EVENT MAP SHORT ON YOUTUBE ]</a>');
+    if (!yt && w.video) links.push('<a href="' + esc(w.video) + '">[ DOWNLOAD VIDEO (MP4) ]</a>');
     var board = (w.peaks || []).map(function (p) { return '<div><span style="color:' + esc(p[1] || "#bbbbbb") + '">' + esc(p[0]) + "</span>" + status(p[2]) + "</div>"; }).join("");
     box.innerHTML = '<div class="period">' + esc(day(mid, { weekday: "long", day: "2-digit", month: "short", year: "numeric" }) + " // 00:00 - 23:59 CENTRAL") + "</div>" +
       '<div class="video">' + video + (links.length ? '<div class="links">' + links.join("") + "</div>" : "") + "</div>" +
-      (video ? '<div class="hint">VIDEO PLAYS FROM THE SITE\'S GITHUB FILE STORE, LOADED ONLY WHEN PRESSED</div>' : "") +
+      (video && !yt ? '<div class="hint">VIDEO PLAYS FROM THE SITE\'S GITHUB FILE STORE, LOADED ONLY WHEN PRESSED</div>' : "") +
       "<h2>HIGHEST STATUS BY MONITOR</h2><div class=\"board\">" + board + "</div>" +
       '<h2>WRITTEN BRIEFING</h2><div class="summary" id="text"><p>RETRIEVING...</p></div>';
+    var play = document.getElementById("play");
+    if (play) play.addEventListener("click", function () {
+      document.getElementById("vframe").innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(w.youtube) +
+        '?autoplay=1&rel=0" title="' + esc(w.title) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    });
     fetch("/recap/data/" + encodeURIComponent(w.day) + ".json").then(function (r) { return r.json(); }).then(function (d) {
       document.getElementById("text").innerHTML = d.narration.paragraphs.slice(1, -1).map(function (p) { return "<p>" + esc(p.sentences.join(" ")) + "</p>"; }).join("");
     }).catch(function () { document.getElementById("text").innerHTML = "<p>BRIEFING TEXT UNAVAILABLE.</p>"; });
