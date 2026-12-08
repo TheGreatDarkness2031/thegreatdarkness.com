@@ -6,7 +6,7 @@
   var S = window.SURVIVAL, G = S.game, SS = S.session, P = S.parser, W = S.world, K = S.clock, R = S.recipes;
   var SAVE_KEY = "survival.save.v1", BEST_KEY = "survival.best.v1";
   var $ = function (id) { return document.getElementById(id); };
-  var game = null, sc = null, suggestions = [], abandonArmed = false, playStartedAt = Date.now(), feedMark = 0;
+  var game = null, sc = null, suggestions = [], places = [], abandonArmed = false, playStartedAt = Date.now(), feedMark = 0;
   var SCEN_KEY = "survival.scenario.v1", ORDER = ["treeline", "highbasin", "wrackline"];
   var picked = (function () { try { var v = localStorage.getItem(SCEN_KEY); return ORDER.indexOf(v) >= 0 ? v : "treeline"; } catch (e) { return "treeline"; } })();
   var TREELINE_INTRO = "You wake in leaf litter at the edge of a clearing in a hardwood forest, late October. A T-shirt, a hoodie, jeans, sneakers, a wool blanket. Nothing in your pockets. Someone will report you missing. Stay alive until they find you.";
@@ -145,9 +145,15 @@
     $("acts").innerHTML = suggestions.map(function (s, i) {
       var head = s.group !== grp ? "<li class='grp'>" + esc(s.group) + "</li>" : "";
       grp = s.group;
-      return head + "<li" + (s.repeat ? " class='rep'" : "") + "><button data-i='" + i + "'><span class='n'>" + (i + 1) + ".</span>" + esc(s.label) + (s.minutes ? "<span class='m'>" + fmtMin(s.minutes) + "</span>" : "") + "</button>" +
-        (s.repeat ? "<button class='x3' data-i='" + i + "' data-rep='3' title='Do it 3 times (stops early if something happens)' aria-label='" + esc(s.label) + " three times'>x3</button>" : "") + "</li>";
+      var rep = s.repeat && s.enabled;
+      return head + "<li" + (rep ? " class='rep'" : "") + "><button data-i='" + i + "'" + (s.enabled ? "" : " class='dim'") + "><span class='n'>" + s.n + "</span>" + esc(s.label) +
+        (s.minutes ? "<span class='m'>" + fmtShort(s.minutes) + "</span>" : "") + "</button>" +
+        (rep ? "<button class='x3' data-i='" + i + "' data-rep='3' title='Do it 3 times (stops early if something happens)' aria-label='" + esc(s.label) + " three times'>x3</button>" : "") + "</li>";
     }).join("");
+    places = SS.places(game, sc);
+    $("places").innerHTML = "<span class='k'>GO TO:</span>" + (places.length ? places.map(function (p, i) {
+      return "<button data-p='" + i + "'" + (p.enabled ? "" : " class='dim'") + ">" + esc(p.label) + " <span class='m'>" + fmtShort(p.minutes) + "</span></button>";
+    }).join("") : "<span class='tag'>no other places known yet</span>");
     renderOrder();
     renderFeed();
     renderJournal($("tab-journal"), 100000);
@@ -194,6 +200,7 @@
     $("orderBlurb").textContent = SS.orderNote(game, sc).replace(/^IF YOU LEAVE: [^(]*/, "") + " " + SS.ORDERS[sel.value].blurb;
   }
 
+  function fmtShort(m) { return m >= 60 ? Math.floor(m / 60) + "h" + (m % 60 ? ("0" + m % 60).slice(-2) : "") : m + "m"; }
   function fmtMin(m) { return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + (m % 60) + " MIN" : "") : m + " MIN"; }
 
   function endScreen() {
@@ -267,6 +274,10 @@
   $("acts").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-i]"); if (!b) return;
     var s = suggestions[+b.dataset.i]; if (s) doAction(s.id, s.arg, b.dataset.rep ? +b.dataset.rep : undefined);
+  });
+  $("places").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-p]"); if (!b) return;
+    var p = places[+b.dataset.p]; if (p) doAction("go", p.arg);
   });
   $("prompt").addEventListener("submit", function (e) { e.preventDefault(); var v = $("cmd").value; $("cmd").value = ""; if (v.trim()) onCommand(v); });
   $("order").addEventListener("change", function () { SS.setOrder(game, $("order").value); save(); renderOrder(); });

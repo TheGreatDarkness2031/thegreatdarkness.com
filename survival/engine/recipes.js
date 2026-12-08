@@ -30,7 +30,7 @@
         { text: "A prepared tinder bundle", have: function (g) { return g.bundles.length > 0; }, by: "prepare_tinder" },
         { text: "Kindling: pencil-thin dead twigs", have: function (g) { return G.has(g, "kindling"); }, by: "gather_kindling" },
         { text: "Light to work by (daylight or a fire)", have: function (g, c) { return !c.w.dark || fireHere(g) || !!(g.lighter && g.lighter.uses > 0); } },
-        { text: "Firewood here to keep it going", have: function (g) { return G.near(g, "fuel") > 0; }, by: "gather_wood", optional: true }
+        { text: "Firewood here to keep it going (logs for the night)", have: function (g) { return G.woodMin(g) > 0; }, by: "gather_wood", optional: true }
       ],
       note: function (g) { return (g.lighter ? "A lighter works in the dark, but a soaked one won't strike until it dries, and each light is one fewer. " : "") + "A bow spins the drill far faster: much better odds. Damp tinder, wind, rain, cold hands and the dark all make it harder."; } },
     { id: "make_bow", title: "BOW FOR THE DRILL",

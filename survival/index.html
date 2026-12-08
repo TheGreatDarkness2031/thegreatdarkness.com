@@ -122,11 +122,20 @@
   .play .reply:empty { display: none; }
   .play .prompt { margin-top: 6px; }
   .actpanel { overflow-y: auto; min-height: 0; margin-bottom: 0 !important; }
-  .play ol.acts { columns: 2; }
-  .play ol.acts button { padding: 3px 7px; font-size: 13.5px; }
-  .play ol.acts button.x3 { padding: 3px 6px; }
-  .play ol.acts li { margin-bottom: 3px; }
-  .play ol.acts li.grp { margin: 5px 0 2px; font-size: 11.5px; }
+  .play ol.acts { columns: 3; column-gap: 6px; }
+  .play ol.acts button { padding: 2px 5px; font-size: 12.5px; line-height: 1.35; }
+  .play ol.acts button.x3 { padding: 2px 4px; font-size: 11.5px; }
+  .play ol.acts .n { min-width: 2.1em; }
+  .play ol.acts .m { margin-left: 4px; }
+  .play ol.acts li { margin-bottom: 2px; }
+  .play ol.acts li.grp { margin: 4px 0 1px; font-size: 11px; }
+  .play button.dim { color: #5d675d; border-color: #1a241a; }
+  .play button.dim .n, .play button.dim .m { color: #4a544a; }
+  .places { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .places .k { color: var(--amber); letter-spacing: 2px; font-size: 11px; margin-right: 2px; }
+  .places button { background: #0b120b; color: var(--fg); border: 1px solid var(--line); padding: 2px 7px; font-size: 12.5px; }
+  .places button:hover { border-color: var(--green); color: #fff; }
+  .places .m { color: var(--dim); }
   .play ol.acts li.grp:first-child { margin-top: 0; }
   .play .awaybox { border: 1px solid var(--amber); background: #120d00; padding: 7px 9px; margin-bottom: 6px; max-height: 45%; overflow-y: auto; flex: none; }
   .awaylines { font-size: 13px; color: var(--dim); }
@@ -147,7 +156,7 @@
     .main { grid-template-columns: 1fr; }
     .story { height: 52vh; }
     .actpanel { overflow: visible; }
-    .play ol.acts { columns: 1; }
+    .play ol.acts { columns: 2; }
     .drawer { position: fixed; inset: 0; width: 100%; bottom: 0; }
   }
   [hidden] { display: none !important; }
@@ -207,6 +216,7 @@
       </div>
       <div class="panel actpanel">
         <ol class="acts" id="acts" aria-label="What you can do"></ol>
+        <div class="places" id="places" aria-label="Go to"></div>
       </div>
     </div>
     <div class="bottombar" role="tablist">

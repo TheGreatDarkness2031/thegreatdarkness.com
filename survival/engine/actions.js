@@ -50,7 +50,7 @@
   function gatherTo(g, c, item, n, dampKey) {
     var G = c.G;
     if (dampKey) {
-      var count = dampKey === "fuel" ? G.near(g, "fuel") : dampKey === "kindling" ? (g.inv.kindling || 0) : tinderCount(g);
+      var count = dampKey === "fuel" ? G.near(g, "fuel") + G.near(g, "log") : dampKey === "kindling" ? (g.inv.kindling || 0) : tinderCount(g);
       G.mixDamp(g, dampKey, count, G.gatherDamp(c.w, dampKey, c.zone), n);
     }
     if (G.ITEMS[item].bulky) G.pile(g, g.zone)[item] += n; else G.add(g, item, n);
@@ -180,10 +180,16 @@
     // ---- gathering ----
     { id: "gather_wood", name: "Gather firewood", verbs: ["gather wood", "collect wood", "get firewood", "gather firewood", "find wood"], gather: true,
       // In the big woods there is always more, but once the near wood is gone it is a long walk.
-      minutes: function (g, c) { return fuelLeft(g, c) > 0 ? 30 : 60; },
+      minutes: function (g, c) { return fuelLeft(g, c) > 0 ? 15 : 40; },
       need: function (g, c) { if (!res(c, "fuel")) return "There's no dead wood worth carrying here."; return fuelLeft(g, c) > 0 || res(c, "ridgepole") ? null : "You have already picked up all the dead wood near here."; },
       run: function (g, c) { var far = fuelLeft(g, c) <= 0; g.taken[g.zone] = (g.taken[g.zone] || 0) + 1; gatherTo(g, c, "fuel", 1, "fuel");
         return (far ? "The near wood is long gone. You range out and drag back an armload of dead branches." : "You drag in an armload of dead branches and stack it here.") + (g.damp.fuel > 0.4 ? " It's wet." : ""); } },
+    // A log burns for hours on an established fire: the way to get through a night.
+    { id: "drag_log", name: "Drag in a log", verbs: ["drag log", "drag in a log", "get a log", "haul log", "haul a log", "big wood", "get logs", "drag a log", "log"], gather: true,
+      minutes: function (g, c) { return fuelLeft(g, c) >= 2 ? 45 : 75; },
+      need: function (g, c) { if (!res(c, "ridgepole") && !(res(c, "fuel") >= 20)) return T(c, "no_logs", "There's no dead wood here big enough to be worth dragging."); return null; },
+      run: function (g, c) { var far = fuelLeft(g, c) < 2; g.taken[g.zone] = (g.taken[g.zone] || 0) + 2; gatherTo(g, c, "log", 1, "fuel");
+        return T(c, "drag_log", far ? "You range a long way and drag back a dead limb as thick as your leg, breaking it to length over a rock." : "You drag a fallen limb as thick as your leg back and break it to length. On a good fire it will burn for hours.") + (g.damp.fuel > 0.4 ? " It's wet." : ""); } },
     { id: "gather_kindling", name: "Gather kindling", verbs: ["gather kindling", "collect kindling", "get sticks", "small sticks"], minutes: 15, gather: true,
       need: function (g, c) { return res(c, "kindling") ? full(c, g, 1) : "Nothing here makes good kindling."; },
       run: function (g, c) { gatherTo(g, c, "kindling", 1, "kindling"); return "You snap a bundle of pencil-thin dead twigs from low branches." + (g.damp.kindling > 0.4 ? " They're damp." : ""); } },
@@ -341,11 +347,13 @@
         return feed(g, c, (method === "lighter" ? "The tinder catches from the lighter. You build it up with kindling." + " (" + g.lighter.uses + " lights left.)" : "A coal glows in the notch. You fold it into the tinder and blow until it bursts into flame, then build it up with kindling.") + extra);
       } },
     { id: "feed_fire", name: "Feed the fire", verbs: ["feed fire", "add wood", "stoke fire", "tend fire", "put wood on"], minutes: 5, act: "rest",
-      need: function (g, c) { if (c.G.fireAt(g, g.zone) === "none") return "There's no fire here."; return c.G.near(g, "fuel") ? null : "You have no firewood here."; },
+      need: function (g, c) { if (c.G.fireAt(g, g.zone) === "none") return "There's no fire here."; return c.G.near(g, "fuel") || c.G.near(g, "log") || c.G.has(g, "kindling") ? null : "You have no firewood here."; },
       run: function (g, c) { return feed(g, c, ""); } },
     { id: "bank_fire", name: "Bank the fire for the night", verbs: ["bank fire", "bank the fire", "keep fire overnight"], minutes: 10, act: "rest",
-      need: function (g, c) { if (!c.G.fireBurning(g)) return "There's no fire burning here."; return c.G.near(g, "fuel") >= 2 ? null : "You need two armloads of wood to bank it."; },
-      run: function (g, c) { var f = g.fires[g.zone]; c.G.useNear(g, "fuel", 2); f.fuelMin += 2 * c.G.FIRE.ARMLOAD_MIN; f.banked = true;
+      need: function (g, c) { if (!c.G.fireBurning(g)) return "There's no fire burning here."; return c.G.near(g, "log") || c.G.near(g, "fuel") >= 2 ? null : "You need a log or two armloads of wood to bank it."; },
+      run: function (g, c) { var f = g.fires[g.zone], G = c.G;
+        if (G.near(g, "log")) { G.useNear(g, "log", 1); f.fuelMin += G.FIRE.LOG_MIN; } else { G.useNear(g, "fuel", 2); f.fuelMin += 2 * G.FIRE.ARMLOAD_MIN; }
+        f.banked = true;
         return "You lay big wood on the coals and cover the fire with ash. It will burn slow and low for hours."; } },
     { id: "boil_water", name: "Boil water with hot stones", verbs: ["boil water", "purify water", "heat water", "boil"], minutes: 45, act: "work",
       need: function (g, c) { if (!g.bowl) return "You have nothing to boil water in."; if (!g.bowl.litres) return "The bowl is empty."; if (!c.G.fireBurning(g)) return "You need a burning fire to heat stones."; return c.G.has(g, "stones", 2) ? null : "You need two stones to heat."; },
@@ -484,7 +492,7 @@
   // Scenario foods: sc.forage = [{ id, name, verbs, res, item, minutes, n:[min,max], wet, text, none, needLow }]
   function forageActions(sc) {
     return (sc.forage || []).map(function (f) {
-      return { id: f.id, name: f.name, verbs: f.verbs, minutes: f.minutes, gather: true, scenarioOnly: sc.id, sees: f.res,
+      return { id: f.id, name: f.name, verbs: f.verbs, minutes: f.minutes, gather: true, scenarioOnly: sc.id, sees: f.res, short: (f.short || f.item).toUpperCase(),
         need: function (g, c) {
           if (!res(c, f.res)) return f.notHere || "There's nothing like that here.";
           if (f.needLow && World.tide && World.tide(c.world, g.min) > 0.4) return f.tideHigh || "The tide is in. You'll have to wait for low water.";
@@ -504,6 +512,11 @@
 
   function feed(g, c, lead) {
     var f = g.fires[g.zone], G = c.G;
+    // A log on a fire that has some heat in it: hours of burn for one piece.
+    if (G.near(g, "log") && (f.fuelMin >= 15 || !G.near(g, "fuel"))) {
+      G.useNear(g, "log", 1); f.fuelMin += G.FIRE.LOG_MIN * (1 - 0.3 * g.damp.fuel); f.emberMin = 0;
+      return (lead + " You roll a log onto the fire" + (g.damp.fuel > 0.4 ? "; it steams and hisses" : "") + ". It will burn for hours.").trim();
+    }
     var n = Math.min(G.near(g, "fuel"), 2);
     if (!n && G.has(g, "kindling")) { G.add(g, "kindling", -1); f.fuelMin += G.FIRE.KINDLING_MIN; f.emberMin = 0; return (lead + " You feed it the last kindling. It needs real wood soon.").trim(); }
     if (!n) return (lead + " You have no firewood here to keep it going.").trim();

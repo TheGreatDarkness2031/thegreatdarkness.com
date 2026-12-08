@@ -21,6 +21,7 @@
     drawstring:     { name: "hoodie drawstring", weight: 0 },
     shoelaces:      { name: "shoelaces", weight: 0 },
     fuel:           { name: "armload of firewood", weight: 4, bulky: true },
+    log:            { name: "log", weight: 8, bulky: true },
     leaves:         { name: "armful of leaves", weight: 2, bulky: true },
     boughs:         { name: "armful of green pine boughs", weight: 2, bulky: true },
     kindling:       { name: "bundle of kindling", weight: 1 },
@@ -49,6 +50,7 @@
   // ---- fire ----
   var FIRE = {
     ARMLOAD_MIN: 45,      // one armload keeps a small fire going this long
+    LOG_MIN: 180,         // a log on an established fire (owner, 2026-12-07: wood was break-even)
     KINDLING_MIN: 15,
     EMBER_MIN: 60,        // after the last wood, coals can be fed back to life
     HEAT_W: 200,          // reaching you beside an open fire
@@ -162,12 +164,15 @@
   function log(g, text, atMin) { g.journal.push({ min: atMin != null ? atMin : g.min, text: text }); }
   function has(g, item, n) { return (g.inv[item] || 0) >= (n || 1); }
   function add(g, item, n) { g.inv[item] = (g.inv[item] || 0) + (n == null ? 1 : n); if (g.inv[item] <= 0) delete g.inv[item]; }
-  function pile(g, zone) { return g.piles[zone] || (g.piles[zone] = { fuel: 0, leaves: 0, boughs: 0 }); }
+  function pile(g, zone) { var p = g.piles[zone] || (g.piles[zone] = { fuel: 0, leaves: 0, boughs: 0 }); if (p.log == null) p.log = 0; return p; }
+  // Minutes of fire in the wood stacked here and in your arms.
+  function woodMin(g) { return near(g, "fuel") * FIRE.ARMLOAD_MIN + near(g, "log") * FIRE.LOG_MIN; }
+  function woodWords(g) { var m = woodMin(g); return m >= 60 ? (Math.round(m / 30) / 2) + " H" : m ? m + " MIN" : "NONE"; }
   // Bulky things near you: on this place's pile plus in your arms.
   function near(g, item) { return (pile(g, g.zone)[item] || 0) + (g.inv[item] || 0); }
   function useNear(g, item, n) {
     var p = pile(g, g.zone), fromPile = Math.min(p[item] || 0, n);
-    p[item] -= fromPile; add(g, item, -(n - fromPile));
+    p[item] = (p[item] || 0) - fromPile; add(g, item, -(n - fromPile));
   }
   function carried(g) {
     var w = 0;
@@ -482,15 +487,17 @@
     return {
       water: d.water, food: d.food, temp: d.temp, wet: d.wet, sleep: d.sleep,
       bodyF: World.tempF(g.body.coreC, 1),
-      fire: f === "none" ? "NONE" : f === "embers" ? "EMBERS" : (fire.banked ? "BANKED" : "BURNING") + " (" + Math.ceil(fire.fuelMin / 15) * 15 + " MIN OF WOOD IN IT, " + near(g, "fuel") + " ARMLOADS NEAR)",
+      fire: (f === "none" ? "NONE" : f === "embers" ? "COALS" : (fire.banked ? "BANKED, " : "BURNING, ") + fmtH(fire.fuelMin * (fire.banked ? 1 / FIRE.BANKED_MULT : 1)) + " LEFT") + " // WOOD HERE: " + woodWords(g),
       injuries: g.body.injuries.filter(function (i) { return !i.healed; }).map(function (i) { return i.kind; })
         .concat(g.body.illnesses.filter(function (i) { return i.active; }).map(function (i) { return i.kind; })),
       carrying: Math.round(carried(g) * 10) / 10 + " / " + CARRY_MAX
     };
   }
 
+  function fmtH(m) { m = Math.ceil(m / 15) * 15; return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + m % 60 : "") : m + " MIN"; }
+
   var api = {
-    ITEMS: ITEMS, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
+    ITEMS: ITEMS, woodMin: woodMin, woodWords: woodWords, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
     newGame: newGame, registerScenario: registerScenario, perform: perform, blocked: blocked, trend: trend, ctx: ctx, advance: advance, levelOf: levelOf, findability: findability, spot: spot, deathText: deathText, available: available, status: status,
     effects: effects, fireAt: fireAt, fireBurning: fireBurning, shelterHere: shelterHere, fireHeat: fireHeat,
     has: has, add: add, pile: pile, near: near, useNear: useNear, carried: carried, room: room,

@@ -25,7 +25,7 @@
     bottomland: ["bottomland", "bottom", "marsh", "swamp", "cattails", "wetland"]
   };
   var ITEM_WORDS = {
-    fuel: ["wood", "firewood", "logs", "branches", "armload"], leaves: ["leaves"], boughs: ["boughs"],
+    fuel: ["wood", "firewood", "branches", "armload"], log: ["log", "logs"], leaves: ["leaves"], boughs: ["boughs"],
     blanket: ["blanket"], kindling: ["kindling", "sticks"], acorns: ["acorns", "nuts"], "leached acorns": ["leached"],
     crayfish: ["crayfish", "crawdads", "crawfish"], "cooked crayfish": ["cooked"], cattail: ["cattail", "roots"],
     stones: ["stones", "stone", "rocks"], chert: ["chert", "flint"]
