@@ -128,6 +128,7 @@
     if (game.over) return endScreen();
     var world = W.newWorld(sc, game.seed);
     $("topLine").textContent = W.topLine(world, game.zone, game.min) + " // " + SS.lightLine(game, sc);
+    renderDayBar();
     $("searchLine").textContent = sc.name + " // " + G.levelOf(game, sc).name + " // " + SS.searchLine(game, sc);
     var st = G.status(game, sc), tr = G.trend(game);
     // Trend arrows: which way it has been going over the last hour or so (red = worse).
@@ -146,13 +147,13 @@
       var head = s.group !== grp ? "<li class='grp'>" + esc(s.group) + "</li>" : "";
       grp = s.group;
       var rep = s.repeat && s.enabled;
-      return head + "<li" + (rep ? " class='rep'" : "") + "><button data-i='" + i + "'" + (s.enabled ? "" : " class='dim'") + "><span class='n'>" + s.n + "</span>" + esc(s.label) +
-        (s.minutes ? "<span class='m'>" + fmtShort(s.minutes) + "</span>" : "") + "</button>" +
+      return head + "<li" + (rep ? " class='rep'" : "") + "><button data-i='" + i + "'" + (s.enabled ? "" : " class='dim'") + (s.afterDark ? " title='" + AFTER_DARK + "'" : "") + "><span class='n'>" + s.n + "</span>" + esc(s.label) +
+        (s.minutes ? "<span class='m'>" + darkMark(s) + fmtShort(s.minutes) + "</span>" : "") + "</button>" +
         (rep ? "<button class='x3' data-i='" + i + "' data-rep='3' title='Do it 3 times (stops early if something happens)' aria-label='" + esc(s.label) + " three times'>x3</button>" : "") + "</li>";
     }).join("");
     places = SS.places(game, sc);
     $("places").innerHTML = "<span class='k'>GO TO:</span>" + (places.length ? places.map(function (p, i) {
-      return "<button data-p='" + i + "'" + (p.enabled ? "" : " class='dim'") + ">" + esc(p.label) + " <span class='m'>" + fmtShort(p.minutes) + "</span></button>";
+      return "<button data-p='" + i + "'" + (p.enabled ? "" : " class='dim'") + (p.afterDark ? " title='" + AFTER_DARK + "'" : "") + ">" + esc(p.label) + " <span class='m'>" + darkMark(p) + fmtShort(p.minutes) + "</span></button>";
     }).join("") : "<span class='tag'>no other places known yet</span>");
     renderOrder();
     renderFeed();
@@ -163,6 +164,21 @@
     }).join("") + "</ul><p class='tag'>You only know the places you have seen or found. Look around and explore to find more.</p>";
     renderNotes();
     $("tab-help").innerHTML = "<ul class='plain'>" + P.HELP.map(function (h) { return "<li>" + esc(h) + "</li>"; }).join("") + "</ul>";
+  }
+
+  // "After dark": doing it now would end after dark (a mark only; nothing is blocked).
+  var AFTER_DARK = "Ends after dark if you start it now";
+  function darkMark(s) { return s.afterDark ? "<span class='ad' aria-hidden='true'>&#9790;</span><span class='sr'> ends after dark, </span>" : ""; }
+
+  // The day bar: sunrise to sunset with a mark at now; amber in the last 2 hours; dim at night.
+  function renderDayBar() {
+    var d = SS.dayBar(game, sc), el = $("dayBar"), pct = Math.round(d.pos * 1000) / 10 + "%";
+    el.className = "daybar" + (d.night ? " night" : d.late ? " late" : "");
+    var say = d.night ? "Night. Sunrise " + d.sunrise + ", in " + d.right.replace(/^SUNRISE IN /, "").toLowerCase() + "."
+      : "Daylight: sunrise " + d.sunrise + ", sunset " + d.sunset + (d.late ? ". Under 2 hours of daylight left." : ".");
+    el.setAttribute("aria-label", say);
+    el.title = say;
+    el.innerHTML = "<span class='db-l'>" + esc(d.left) + "</span><span class='db-track' aria-hidden='true'><span class='db-fill' style='width:" + pct + "'></span><span class='db-mark' style='left:" + pct + "'></span></span><span class='db-r'>" + esc(d.right) + "</span>";
   }
 
   // FIELD NOTES: what each project needs, ticked against what you have or have here.

@@ -270,6 +270,12 @@
       g.min = g.body.diedAtMin != null ? g.body.diedAtMin : g.min;
       g.over = { result: "DEAD", cause: g.body.cause, atMin: g.min };
     }
+    // Evening warnings off the clock (owner, 2026-12-08: "I run out of time quickly
+    // without realizing it's dark already"): 2 h, 1 h and 30 min before sunset.
+    Clock.lightWarnings(scenario, start, g.min).forEach(function (wn) {
+      if (g.over && wn.atMin >= g.over.atMin) return;
+      g.journal.push({ min: wn.atMin, text: (scenario.say && scenario.say[wn.key]) || LIGHT_SAY[wn.key], light: true });
+    });
     var evs = World.events(world, start, g.min, { zone: g.zone, inShelter: inShelter, searchH: levelOf(g, scenario).searchH });
     var outEvs = [];
     evs.forEach(function (e) {
@@ -283,6 +289,13 @@
     g.journal.sort(function (a, b) { return a.min - b.min; });
     return outEvs;
   }
+
+  // Default words for the evening warnings (a scenario's say table can replace them).
+  var LIGHT_SAY = {
+    light_2h: "The day is getting on. About two hours of daylight left.",
+    light_1h: "The light is starting to fade. About an hour left before dark.",
+    light_30m: "Half an hour of daylight left, maybe less. Dark is coming."
+  };
 
   // Injuries heal; an uncleaned cut can turn bad (infection, then blood poisoning).
   function heal(g, t) {
@@ -497,7 +510,7 @@
   function fmtH(m) { m = Math.ceil(m / 15) * 15; return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + m % 60 : "") : m + " MIN"; }
 
   var api = {
-    ITEMS: ITEMS, woodMin: woodMin, woodWords: woodWords, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
+    ITEMS: ITEMS, LIGHT_SAY: LIGHT_SAY, woodMin: woodMin, woodWords: woodWords, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
     newGame: newGame, registerScenario: registerScenario, perform: perform, blocked: blocked, trend: trend, ctx: ctx, advance: advance, levelOf: levelOf, findability: findability, spot: spot, deathText: deathText, available: available, status: status,
     effects: effects, fireAt: fireAt, fireBurning: fireBurning, shelterHere: shelterHere, fireHeat: fireHeat,
     has: has, add: add, pile: pile, near: near, useNear: useNear, carried: carried, room: room,

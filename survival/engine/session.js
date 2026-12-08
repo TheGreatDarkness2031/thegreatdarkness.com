@@ -218,7 +218,7 @@
   }
   function suggestions(g, sc) {
     if (g.over) return [];
-    var R = node ? require("./recipes.js") : root.SURVIVAL.recipes;
+    var R = node ? require("./recipes.js") : root.SURVIVAL.recipes, dl = K.daylight(sc, g.min);
     return slotsFor(sc).map(function (sl, i) {
       var id = typeof sl[2] === "function" ? sl[2](g) : sl[2];
       var label = sl[3] ? sl[3](g) : sl[1];
@@ -227,13 +227,39 @@
       var ok = !why || (R && R.byTarget[id] && R.feasible(g, sc, id, 0));
       if (key && !resHere(sc, g.zone, key)) ok = false;   // gathering: only what is here
       var def = A.byId[id];
-      return { n: i + 1, id: id, arg: null, group: sl[0], label: label, minutes: estimate(g, sc, id), enabled: !!ok, repeat: !!(def && def.gather) };
+      var mins = estimate(g, sc, id);
+      return { n: i + 1, id: id, arg: null, group: sl[0], label: label, minutes: mins, enabled: !!ok, repeat: !!(def && def.gather), afterDark: endsAfterDark(dl, mins) };
     });
   }
+  // Doing it now would end after dark: it is light now and its time runs past
+  // sunset (or, in the last twilight after sunset, past the fall of dark).
+  // A mark on the button only; nothing is dimmed or blocked.
+  function endsAfterDark(dl, minutes) {
+    if (dl.dark || !(minutes > 0)) return false;
+    return minutes > (dl.toSunset != null ? dl.toSunset : dl.toDark);
+  }
+
+  // The day bar at the top: sunrise to sunset with a mark at now; amber in the
+  // last 2 hours of daylight; at night, how long until sunrise.
+  function dayBar(g, sc) {
+    var dl = K.daylight(sc, g.min), m = dl.minuteOfDay;
+    if (dl.dark) {
+      var nightLen = (dl.riseMin + 1440 - dl.setMin) % 1440 || 1440, since = (m - dl.setMin + 1440) % 1440;
+      return { night: true, late: false, sunrise: dl.sunrise, sunset: dl.sunset, pos: Math.max(0, Math.min(1, since / nightLen)),
+               left: "NIGHT", right: "SUNRISE IN " + hmWords(dl.toSunrise), now: K.label(sc, g.min) };
+    }
+    var span = dl.setMin - dl.riseMin;
+    var toEnd = dl.toSunset != null ? dl.toSunset : 0;
+    return { night: false, late: toEnd <= 120, sunrise: dl.sunrise, sunset: dl.sunset, pos: Math.max(0, Math.min(1, (m - dl.riseMin) / span)),
+             left: "SUNRISE " + dl.sunrise, right: "SUNSET " + dl.sunset, now: K.label(sc, g.min), toSunset: toEnd };
+  }
+  function hmWords(m) { return m >= 60 ? Math.floor(m / 60) + " H " + ("0" + (m % 60)).slice(-2) : m + " MIN"; }
   // Travel: the places you know, with walking time now.
   function places(g, sc) {
+    var dl = K.daylight(sc, g.min);
     return g.known.filter(function (z) { return z !== g.zone; }).map(function (z) {
-      return { id: "go", arg: z, label: sc.zones[z].name, minutes: estimate(g, sc, "go", z), enabled: !G.blocked(g, sc, "go", z) };
+      var mins = estimate(g, sc, "go", z);
+      return { id: "go", arg: z, label: sc.zones[z].name, minutes: mins, enabled: !G.blocked(g, sc, "go", z), afterDark: endsAfterDark(dl, mins) };
     });
   }
 
@@ -254,7 +280,10 @@
       journal = journal.concat(last.journal || []);
       if (g.over) break;
       var d1 = B.describe(g.body);
-      if ((last.journal || []).length > 1) { stop = "You stop: something has happened."; break; }
+      var lj = last.journal || [];
+      if (lj.filter(function (j) { return !j.light; }).length > 1) { stop = "You stop: something has happened."; break; }
+      // An evening light warning stops a counted repeat ("until dark" goes on to dark).
+      if (!untilDark && lj.some(function (j) { return j.light; }) && i < n - 1) { stop = "You stop and look at the light."; break; }
       if (rank("temp", d1.temp) > rank("temp", d0.temp)) { stop = "You stop: you're " + d1.temp.toLowerCase() + "."; break; }
       if (rank("wet", d1.wet) > rank("wet", d0.wet) && d1.wet !== "DAMP") { stop = "You stop: you're " + d1.wet.toLowerCase() + "."; break; }
     }
@@ -388,7 +417,7 @@
   function setOrder(g, order) { if (ORDERS[order] && g.order !== order) { g.order = order; g.actions.push(["~order", order]); } }
 
   var api = { ORDERS: ORDERS, replay: replay, setOrder: setOrder, runAway: runAway, applyAway: applyAway, searchLine: searchLine, situation: situation, estimate: estimate,
-              suggestions: suggestions, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, orderNote: orderNote, reflexes: reflexes, inventory: inventory, map: map, epilogue: epilogue, score: score };
+              suggestions: suggestions, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, dayBar: dayBar, endsAfterDark: endsAfterDark, orderNote: orderNote, reflexes: reflexes, inventory: inventory, map: map, epilogue: epilogue, score: score };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.session = api; }
 })(this);

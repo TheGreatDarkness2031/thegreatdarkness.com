@@ -55,6 +55,34 @@
     return t > m ? t - m : t + 1440 - m;
   }
 
+  // The day's light for the screen (day bar, "after dark" marks): today's sunrise and
+  // sunset, whether it is dark now, minutes to sunset (null once it has set),
+  // minutes until it is dark (0 when dark) and until sunrise.
+  function daylight(scenario, gameMin) {
+    var p = parts(scenario, gameMin), m = p.minuteOfDay;
+    var riseS = scenario.sunrise || "07:30", setS = scenario.sunset || "18:15", rise = hm(riseS), set = hm(setS);
+    var dark = isDark(scenario, gameMin), toDark = 0;
+    if (!dark) { while (toDark < 1440 && !isDark(scenario, gameMin + toDark)) toDark++; }
+    return { day: p.day, minuteOfDay: m, sunrise: riseS, sunset: setS, riseMin: rise, setMin: set, dark: dark,
+             toSunset: m < set ? set - m : null, toDark: toDark, toSunrise: minutesUntil(scenario, gameMin, riseS) };
+  }
+
+  // The evening warnings (2 h, 1 h and 30 min before sunset) that fall in game
+  // minutes [fromMin, toMin): [{ atMin, left, key }]. Each falls in exactly one
+  // stretch of time, so each is given once a day however time is cut up.
+  var WARN_LEFT = [120, 60, 30];
+  function lightWarnings(scenario, fromMin, toMin) {
+    var out = [], startMin = (scenario.startHour || 0) * 60 + (scenario.startMinute || 0), set = hm(scenario.sunset || "18:15");
+    if (!(toMin > fromMin)) return out;
+    for (var d = Math.floor((startMin + fromMin) / 1440); d <= Math.floor((startMin + toMin) / 1440) + 1; d++) {
+      WARN_LEFT.forEach(function (left) {
+        var t = d * 1440 + set - left - startMin;
+        if (t >= fromMin && t < toMin) out.push({ atMin: t, left: left, key: "light_" + (left >= 60 ? left / 60 + "h" : left + "m") });
+      });
+    }
+    return out.sort(function (a, b) { return a.atMin - b.atMin; });
+  }
+
   // Game minutes that passed while away, from the real time of the last save.
   function awayGameMinutes(lastSaveRealMs, nowRealMs, rate) {
     var gap = nowRealMs - lastSaveRealMs;
@@ -63,7 +91,7 @@
   }
 
   var api = { AWAY_RATE: AWAY_RATE, MIN_AWAY_REAL_MS: MIN_AWAY_REAL_MS, parts: parts, label: label, dateLabel: dateLabel,
-              light: light, isDark: isDark, minutesUntil: minutesUntil, awayGameMinutes: awayGameMinutes };
+              light: light, isDark: isDark, minutesUntil: minutesUntil, daylight: daylight, lightWarnings: lightWarnings, WARN_LEFT: WARN_LEFT, awayGameMinutes: awayGameMinutes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.clock = api; }
 })(this);

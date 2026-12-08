@@ -175,7 +175,8 @@
       journal = journal.concat(last.journal || []);
       if (!last.ok || s === id) break;
       // Something happened out there (an event, the weather): stop and let the player look.
-      if ((last.journal || []).length > 1) break;
+      // (The evening light warnings don't count: they come from the clock, not out there.)
+      if ((last.journal || []).filter(function (j) { return !j.light; }).length > 1) break;
     }
     var done = last && last.ok && steps.length && steps[steps.length - 1].id === id;
     var tail = !done && !g.over ? " (Stopped before the " + nameOf(id) + ".)" : "";

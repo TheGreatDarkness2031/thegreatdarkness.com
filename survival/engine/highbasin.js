@@ -85,6 +85,7 @@
         text: "You pick {n} handfuls of wrinkled red rose hips. Mostly seeds and skin, but it's food.", none: "The bushes have been stripped by birds.", notHere: "There are no rose bushes here." }
     ],
     say: {
+      light_1h: "The sun has dropped behind the ridge. The basin is in shadow; about an hour of light left before dark.",
       spotted: "The helicopter swings toward you, drops low and hangs there, rotor wash flattening everything around you. They've seen you.",
       spotted_marker: "The helicopter slows over your marker, turns and comes back low. They've seen it.",
       mirror_spotted: "You catch the sun in the glass and sweep it across the helicopter. It turns toward you at once and comes in low. They've seen you.",
