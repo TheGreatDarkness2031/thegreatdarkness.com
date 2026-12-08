@@ -6,7 +6,7 @@
   var S = window.SURVIVAL, G = S.game, SS = S.session, P = S.parser, W = S.world, K = S.clock, R = S.recipes;
   var SAVE_KEY = "survival.save.v1", BEST_KEY = "survival.best.v1";
   var $ = function (id) { return document.getElementById(id); };
-  var game = null, sc = null, suggestions = [], abandonArmed = false, playStartedAt = Date.now();
+  var game = null, sc = null, suggestions = [], abandonArmed = false, playStartedAt = Date.now(), feedMark = 0;
   var SCEN_KEY = "survival.scenario.v1", ORDER = ["treeline", "highbasin", "wrackline"];
   var picked = (function () { try { var v = localStorage.getItem(SCEN_KEY); return ORDER.indexOf(v) >= 0 ? v : "treeline"; } catch (e) { return "treeline"; } })();
   var TREELINE_INTRO = "You wake in leaf litter at the edge of a clearing in a hardwood forest, late October. A T-shirt, a hoodie, jeans, sneakers, a wool blanket. Nothing in your pockets. Someone will report you missing. Stay alive until they find you.";
@@ -44,7 +44,11 @@
   }
 
   // ---- screens ----
-  function show(id) { ["titleScreen", "playScreen", "endScreen"].forEach(function (s) { $(s).hidden = s !== id; }); }
+  function show(id) {
+    ["titleScreen", "playScreen", "endScreen"].forEach(function (s) { $(s).hidden = s !== id; });
+    document.body.classList.toggle("playing", id === "playScreen");
+    if (id !== "playScreen") closeDrawer();
+  }
 
   function titleScreen() {
     show("titleScreen");
@@ -133,7 +137,7 @@
       ["INJURIES", st.injuries.length ? st.injuries.join(", ") : "NONE"], ["FIRE", st.fire], ["CARRYING", st.carrying]];
     $("status").innerHTML = rows.map(function (r) {
       var cls = r[0] === "CARRYING" || r[0] === "FIRE" ? "" : wordClass(r[1].split(" (")[0]);
-      return "<span class='k'>" + r[0] + "</span><span><span class='" + cls + "'>" + esc(r[1]) + "</span>" + (r[2] || "") + "</span>";
+      return "<span><span class='k'>" + r[0] + "</span><span class='" + cls + "'>" + esc(r[1]) + "</span>" + (r[2] || "") + "</span>";
     }).join("");
     $("situation").textContent = SS.situation(game, sc);
     suggestions = SS.suggestions(game, sc);
@@ -145,7 +149,8 @@
         (s.repeat ? "<button class='x3' data-i='" + i + "' data-rep='3' title='Do it 3 times (stops early if something happens)' aria-label='" + esc(s.label) + " three times'>x3</button>" : "") + "</li>";
     }).join("");
     renderOrder();
-    renderJournal($("tab-journal"), 60);
+    renderFeed();
+    renderJournal($("tab-journal"), 100000);
     $("tab-inventory").innerHTML = "<ul class='plain'>" + SS.inventory(game).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
     $("tab-map").innerHTML = "<ul class='plain'>" + SS.map(game, sc).map(function (m) {
       return "<li>" + (m.here ? "<span class='ok'>YOU ARE HERE: </span>" : "") + esc(m.name) + (m.here ? "" : " (" + fmtMin(m.minutes) + ")") + (m.notes ? " // " + esc(m.notes) : "") + "</li>";
@@ -161,6 +166,17 @@
         return "<li class='" + (st.have ? "ok" : "") + "'>" + (st.have ? "[X] " : "[ ] ") + esc(st.text) + (st.optional ? " <span class='tag'>(helps)</span>" : "") + "</li>";
       }).join("") + "</ul>" + (r.note ? "<div class='tag'>" + esc(r.note) + "</div>" : "") + "</div>";
     }).join("") + "<p class='tag'>[X] = you have it, or it is here. Ask for a project and anything missing that you can do right here is done first.</p>";
+  }
+
+  // The story: the journal's last lines, newest at the bottom; what the last action brought is bright.
+  function renderFeed() {
+    var el = $("feed"), from = Math.max(0, game.journal.length - 40);
+    if (feedMark > game.journal.length) feedMark = 0;
+    el.innerHTML = game.journal.slice(from).map(function (e, i) {
+      var cls = from + i >= feedMark ? "new" : e.away ? "away" : "old";
+      return "<div class='" + cls + "'><span class='t'>" + esc(K.label(sc, e.min).replace(/^DAY (\d+) /, "D$1 ")) + "</span>" + esc(e.text) + "</div>";
+    }).join("");
+    el.scrollTop = el.scrollHeight;
   }
 
   function renderJournal(el, n) {
@@ -200,9 +216,13 @@
 
   function doAction(id, arg, times) {
     useSignals();
+    var mark = game.journal.length;
     var res = times != null ? SS.repeat(game, sc, id, arg, times) : R.byTarget[id] ? R.make(game, sc, id, arg) : G.perform(game, sc, id, arg);
     save();
     if (!res.ok) { say(res.text, true); return; }
+    feedMark = mark;
+    // Phones: the actions sit under the story; bring the story back into view to read what happened.
+    if (window.matchMedia && window.matchMedia("(max-width: 760px)").matches) setTimeout(function () { $("feed").parentNode.scrollIntoView({ block: "start" }); }, 0);
     // Several steps or repeats: say what was done in one line (the journal has each).
     say(res.chained ? "Done in " + fmtMin(res.minutes) + ": " + res.steps.map(function (x) { return S.actions.byId[x.id].name.toLowerCase(); }).join(", then ") + "." : times != null && res.count > 1 ? res.text : "");
     render();
@@ -211,14 +231,25 @@
   function onCommand(text) {
     var p = P.parse(text, game, sc);
     if (p.pick) { var s = suggestions[p.pick - 1]; if (s) doAction(s.id, s.arg); else say("There's no action " + p.pick + ".", true); return; }
-    if (p.cmd) { openTab(p.cmd === "status" ? "journal" : p.cmd); if (p.cmd === "status") say(SS.situation(game, sc)); return; }
+    if (p.cmd) { if (p.cmd === "status") say(SS.situation(game, sc)); else openTab(p.cmd); return; }
     if (p.error) { say(p.error + (p.hint ? " " + p.hint : ""), true); return; }
     doAction(p.id, p.arg, p.repeat);
   }
 
+  // CARRYING / MAP / FIELD NOTES / JOURNAL / HELP open in a drawer over the screen.
+  var TAB_TITLES = { inventory: "CARRYING", map: "MAP", notes: "FIELD NOTES", journal: "JOURNAL", help: "HELP" };
   function openTab(name) {
-    document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"); });
-    ["journal", "inventory", "map", "notes", "help"].forEach(function (t) { $("tab-" + t).hidden = t !== name; });
+    if (!TAB_TITLES[name]) return;
+    if (!$("drawer").hidden && $("drawerTitle").textContent === TAB_TITLES[name]) { closeDrawer(); return; }
+    $("drawer").hidden = false;
+    $("drawerTitle").textContent = TAB_TITLES[name];
+    document.querySelectorAll(".bottombar button[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"); });
+    Object.keys(TAB_TITLES).forEach(function (t) { $("tab-" + t).hidden = t !== name; });
+    if (name === "journal") $("tab-journal").scrollTop = $("tab-journal").scrollHeight;
+  }
+  function closeDrawer() {
+    $("drawer").hidden = true;
+    document.querySelectorAll(".bottombar button[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", "false"); });
   }
 
   // ---- away time ----
@@ -239,7 +270,9 @@
   });
   $("prompt").addEventListener("submit", function (e) { e.preventDefault(); var v = $("cmd").value; $("cmd").value = ""; if (v.trim()) onCommand(v); });
   $("order").addEventListener("change", function () { SS.setOrder(game, $("order").value); save(); renderOrder(); });
-  document.querySelectorAll(".tabs button").forEach(function (b) { b.addEventListener("click", function () { openTab(b.dataset.tab); }); });
+  document.querySelectorAll(".bottombar button[data-tab]").forEach(function (b) { b.addEventListener("click", function () { openTab(b.dataset.tab); }); });
+  $("drawerClose").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("drawer").hidden) { closeDrawer(); $("cmd").focus(); } });
   $("awayClose").addEventListener("click", function () { $("awayBox").hidden = true; });
   $("newGameBtn").addEventListener("click", function () { save(); titleScreen(); });
   $("againBtn").addEventListener("click", function () { titleScreen(); });
