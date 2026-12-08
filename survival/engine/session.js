@@ -67,11 +67,14 @@
 
   // What anyone would do without thinking (owner-approved 2026-12-07): wrap up when
   // cold or at night, drink water within reach when thirsty, put wood on a dying
-  // fire when cold, and climb off rocks the tide is covering. Nothing clever: no
+  // fire when cold, and leave rocks the rising tide will cut off. Nothing clever: no
   // trips, no building. Each is an ordinary action, so it shows in the journal.
   function reflexes(g, sc, w, fireOrder) {
     var d = B.describe(g.body), z = sc.zones[g.zone];
-    if (z.tidal && W.tide && W.tide(G.worldOf(g, sc), g.min) >= 0.5) {
+    // Water coming back in around the rocks: leave while the way is still open
+    // (it closes at about half tide), not when it is already cut off.
+    var wd = G.worldOf(g, sc);
+    if (z.tidal && W.tide && W.tide(wd, g.min) >= 0.15 && W.tide(wd, g.min + 30) > W.tide(wd, g.min)) {
       var to = sc.links.map(function (l) { return l[0] === g.zone ? l[1] : l[1] === g.zone ? l[0] : null; })
         .filter(function (id) { return id && !sc.zones[id].tidal; })[0];
       if (to && !G.blocked(g, sc, "go", to)) { if (g.known.indexOf(to) < 0) g.known.push(to); G.perform(g, sc, "go", to); if (g.over) return; d = B.describe(g.body); }

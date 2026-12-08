@@ -15,6 +15,10 @@
   var G = node ? require("./game.js") : S.game;
 
   function res(c, k) { return c.zone.res && c.zone.res[k]; }
+  // The scenario's own words for ground litter and green boughs (sc.say), so the
+  // notes read right in each place without naming any place.
+  function litter(sc) { return (sc && sc.say && sc.say.leaves_word) || "leaf litter"; }
+  function boughs(sc) { return "green " + ((sc && sc.say && sc.say.boughs_word) || "pine boughs"); }
   function fireHere(g) { return G.fireAt(g, g.zone) !== "none"; }
 
   // steps: { text, have(g, c), by: action that supplies it, optional }
@@ -28,7 +32,7 @@
         { text: "Light to work by (daylight or a fire)", have: function (g, c) { return !c.w.dark || fireHere(g) || !!(g.lighter && g.lighter.uses > 0); } },
         { text: "Firewood here to keep it going", have: function (g) { return G.near(g, "fuel") > 0; }, by: "gather_wood", optional: true }
       ],
-      note: "A bow spins the drill far faster: much better odds. Damp tinder, wind, rain, cold hands and the dark all make it harder." },
+      note: function (g) { return (g.lighter ? "A lighter works in the dark, but a soaked one won't strike until it dries, and each light is one fewer. " : "") + "A bow spins the drill far faster: much better odds. Damp tinder, wind, rain, cold hands and the dark all make it harder."; } },
     { id: "make_bow", title: "BOW FOR THE DRILL",
       steps: [
         { text: "A fire drill", have: function (g) { return G.has(g, "drill"); }, by: "make_drill" },
@@ -55,21 +59,21 @@
         { text: "Tinder: dry grass, dry needles, cattail fluff, shredded inner bark or dry lichen", have: function (g) { return Object.keys(G.ITEMS).some(function (k) { return G.ITEMS[k].tinder && G.has(g, k); }); }, by: "gather_tinder" }
       ],
       note: "Damp tinder rarely catches. It dries slowly by a fire." },
-    { id: "make_bed", title: "BED OF LEAVES OR BOUGHS",
+    { id: "make_bed", title: "BED OF LEAVES OR BOUGHS", title2: function (sc) { return sc && sc.say && sc.say.leaves_word ? "BED OF " + sc.say.leaves_word.toUpperCase() + " OR BOUGHS" : null; },
       steps: [
-        { text: "Leaf litter here, or 3 armfuls of leaves or 2 of boughs piled here", have: function (g, c) { return !!res(c, "leaves") || G.near(g, "leaves") >= 3 || G.near(g, "boughs") >= 2; }, by: "gather_leaves" }
+        { text: function (g, sc) { return cap(litter(sc)) + " here, or 3 armfuls of it or 2 of " + boughs(sc) + " piled here"; }, have: function (g, c) { return !!res(c, "leaves") || G.near(g, "leaves") >= 3 || G.near(g, "boughs") >= 2; }, by: "gather_leaves" }
       ],
       note: "Bare ground pulls the heat out of you all night. A thick bed stops most of it." },
     { id: "build_hut", title: "DEBRIS HUT",
       steps: [
         { text: "A ridgepole and ribs: long dead branches, or 2 armloads of dead wood piled here", have: function (g, c) { return !!res(c, "ridgepole") || g.zone === "clearing" || G.near(g, "fuel") >= 2; }, by: "gather_wood" },
-        { text: "A great many leaves: leaf litter here, or 10 armfuls piled here", have: function (g, c) { return !!res(c, "leaves") || G.near(g, "leaves") >= 10; }, by: "gather_leaves" },
+        { text: function (g, sc) { return "A great heap of " + litter(sc) + ": lying here, or 10 armfuls piled here"; }, have: function (g, c) { return !!res(c, "leaves") || G.near(g, "leaves") >= 10; }, by: "gather_leaves" },
         { text: "Ground above water", have: function (g, c) { return !c.w.flooded; } }
       ],
       note: "About 2.5 hours. Small and thick is warm; it sheds rain." },
     { id: "build_leanto", title: "LEAN-TO",
       steps: [
-        { text: "Green boughs: pines here, or 4 armfuls piled here", have: function (g, c) { return !!res(c, "boughs") || G.near(g, "boughs") >= 4; }, by: "gather_boughs" },
+        { text: function (g, sc) { return cap(boughs(sc)) + ": growing here, or 4 armfuls piled here"; }, have: function (g, c) { return !!res(c, "boughs") || G.near(g, "boughs") >= 4; }, by: "gather_boughs" },
         { text: "Ground above water", have: function (g, c) { return !c.w.flooded; } }
       ],
       note: "About 1.5 hours. Little warmth on its own; with a fire in front it throws the heat back at you." },
@@ -77,7 +81,7 @@
       steps: [
         { text: "Open sky above you", have: function (g, c) { return !!c.zone.open; } },
         { text: "2 armloads of firewood here", have: function (g) { return G.near(g, "fuel") >= 2; }, by: "gather_wood" },
-        { text: "2 armfuls of green boughs here, for smoke", have: function (g) { return G.near(g, "boughs") >= 2; }, by: "gather_boughs" }
+        { text: function (g, sc) { return "2 armfuls of " + boughs(sc) + " here, for smoke"; }, have: function (g) { return G.near(g, "boughs") >= 2; }, by: "gather_boughs" }
       ],
       note: "Light it from a fire or coals when you hear an aircraft. Smoke is seen for a while after." },
     { id: "make_marker", title: "GROUND MARKER",
@@ -104,14 +108,15 @@
   RECIPES.forEach(function (r) { byTarget[r.id] = r; });
 
   function ctxOf(g, sc) { return G.ctx(g, sc, G.worldOf(g, sc)); }
-  function textOf(step, g) { return typeof step.text === "function" ? step.text(g) : step.text; }
+  function textOf(step, g, sc) { return typeof step.text === "function" ? step.text(g, sc) : step.text; }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 
   // The panel: every project with each step ticked or not.
   function notes(g, sc) {
     var c = ctxOf(g, sc);
     return RECIPES.filter(function (r) { return !r.scenarios || r.scenarios.indexOf(sc.id) >= 0; }).map(function (r) {
-      return { id: r.id, title: r.title, note: r.note || "",
-        steps: r.steps.map(function (s) { return { text: textOf(s, g), have: !!s.have(g, c), optional: !!s.optional }; }) };
+      return { id: r.id, title: (r.title2 && r.title2(sc)) || r.title, note: (typeof r.note === "function" ? r.note(g, sc) : r.note) || "",
+        steps: r.steps.map(function (s) { return { text: textOf(s, g, sc), have: !!s.have(g, c), optional: !!s.optional }; }) };
     });
   }
 
@@ -146,7 +151,7 @@
 
   // "Still needed: a fire drill; kindling. (FIELD NOTES has the details.)"
   function stillNeeded(g, sc, id) {
-    var miss = missingSteps(g, sc, id).map(function (s) { return textOf(s, g).split(":")[0].replace(/^A /, "a ").replace(/^([A-Z])/, function (x) { return x.toLowerCase(); }); });
+    var miss = missingSteps(g, sc, id).map(function (s) { return textOf(s, g, sc).split(":")[0].replace(/^A /, "a ").replace(/^([A-Z])/, function (x) { return x.toLowerCase(); }); });
     return miss.length ? "Still needed: " + miss.join("; ") + ". (FIELD NOTES has the details.)" : "";
   }
 
