@@ -169,7 +169,14 @@
       call(name, args, function(result, uo) {
         try { sessionStorage.setItem("oerScoreSavedAt", String(Date.now())); } catch (e) {}
         if (onOk) onOk(result, uo);
-      }, onFail, userObject);
+      }, function(error, uo) {
+        // Save failed (2026-12-07): no new score to wait for, so the
+        // boards go back to Supabase's copy instead of asking Apps Script
+        // (which just failed) for the next 3 minutes.
+        try { sessionStorage.removeItem("oerScoreSavedAt"); } catch (e) {}
+        if (onFail) onFail(error, uo);
+        else console.error(name + ": " + error.message);
+      }, userObject);
       return;
     }
     if (!window.fetch || ownScoreRecent() || Date.now() < arcadeDownUntil) { call(name, args, onOk, onFail, userObject); return; }
