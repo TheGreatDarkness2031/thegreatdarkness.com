@@ -8,8 +8,17 @@
 //                                                    = the date (default tomorrow)
 //   locally: set RECAP_BROWSER=msedge
 //
+//   node recap/build/clips.mjs --daily YYYY-MM-DD OUTDIR
+//                                   the DAILY SHORT (2026-12-07): that day's
+//                                   event map, OER-DAILY-BRIEFING-<day>-SHORT.mp4
+//                                   + -SHORT.txt (title + caption), posted by hand
+//                                   each morning until uploads can be automatic
+//
 // Scenes: radar[:n] (n = 1st, 2nd, 3rd worst contact, one per monitor),
-// countdown, map, personnel, sealed, uptime, records.
+// countdown, map, personnel, sealed, uptime, records, and (2026-12-07)
+// file[:id] (one personnel file), game[:name] (a cabinet's top score, then
+// play), log[:n] (a real day in the watch log, LOGS), page[:n] (RESOURCES),
+// mapweek (last week's map, zoomed into the worst contact).
 // Single clips go to recap/out/clips/OER-CLIP-<SCENE>-<day>.mp4; the week set
 // to recap/out/tiktok/<nn>-<DAY>-<MON><dd>-<SCENE>.mp4 plus POSTING.txt
 // (what to post which day, with the caption).
@@ -195,6 +204,62 @@ async function radarContacts(page) {
   return out;
 }
 
+// ---------------------------------------------------------------- 2026-12-07 series
+// Smooth page scroll to y over seconds (eased), one step per frame.
+async function glide(page, hold, y, seconds) {
+  const from = await page.evaluate(() => scrollY);
+  const steps = Math.max(1, Math.round(seconds * FPS)), e = (x) => x * x * (3 - 2 * x);
+  await hold(steps / FPS, async (k) => { await page.evaluate((v) => window.scrollTo(0, v), from + (y - from) * e((k + 1) / steps)); });
+}
+// The Personnel Office data (hr/data.js, built from OER_Personnel).
+function hrData() {
+  const src = fs.readFileSync(path.join(RECAP, "..", "hr", "data.js"), "utf8");
+  const w = {};
+  new Function("window", src)(w);
+  return w.HR;
+}
+// File number n of the weekly series: a fixed shuffled order (no repeat
+// for 173 weeks), the same on every machine.
+export function pickFile(n, HR) {
+  const h = (s) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
+  const pool = HR.people.slice().sort((a, b) => h(a.id) - h(b.id) || (a.id < b.id ? -1 : 1));
+  return pool[((n % pool.length) + pool.length) % pool.length];
+}
+// Games run on requestAnimationFrame + performance.now: both follow the clip
+// clock once the first frame is taken (stepPage), so play is even speed.
+function clipClockInit() {
+  const realRaf = window.requestAnimationFrame.bind(window);
+  const realNow = performance.now.bind(performance);
+  window.__clipRaf = [];
+  window.requestAnimationFrame = (cb) => { if (window.__clipNow === undefined) return realRaf(cb); window.__clipRaf.push(cb); return window.__clipRaf.length; };
+  performance.now = () => (window.__clipNow === undefined ? realNow() : window.__clipNow);
+}
+// Cabinets with simple steady input that plays on camera (cabinet numbers
+// as on /arcade/).
+export const GAMES = [
+  { id: "alieninvaders", cab: "02", name: "ALIEN INVADERS", input: "move-fire" },
+  { id: "alienrun", cab: "01", name: "ALIEN RUN", input: "jump" },
+  { id: "meteorminer", cab: "07", name: "METEOR MINER", input: "move-fire" },
+  { id: "pong", cab: "06", name: "PONG", input: "updown" }
+];
+// Real days in the watch log (checked on the live page 2026-12-07). Facts
+// only; the story is never explained.
+export const LOGS = [
+  { day: "2003-08-14", find: /loss of utility power/, hook: "14 AUG 2003.<br>THE GRID FAILS.", caption: "the 2003 northeast blackout, as one monitoring office logged it. #arg #unfiction #blackout #history #lostmedia" },
+  { day: "2000-01-01", find: /New Century/, hook: "01 JAN 2000.<br>MIDNIGHT. Y2K.", caption: "the y2k rollover on a monitoring office's watch floor. #arg #unfiction #y2k #history #lostmedia" },
+  { day: "2021-02-15", find: /rotating outages/, hook: "15 FEB 2021.<br>TEXAS FREEZES.", caption: "the texas freeze, as one monitoring office logged it. #arg #unfiction #texas #powergrid #history" },
+  { day: "2017-08-21", find: /eclipse/, hook: "21 AUG 2017.<br>THE ECLIPSE.", caption: "the 2017 eclipse, as the power grid saw it. logged by one monitoring office. #arg #unfiction #eclipse #history" },
+  { day: "2011-03-11", find: /tsunami/, hook: "11 MAR 2011.<br>TSUNAMI BULLETIN.", caption: "the night of the japan earthquake, logged by one monitoring office. #arg #unfiction #tsunami #history" },
+  { day: "2024-04-08", find: /eclipse/, hook: "08 APR 2024.<br>THE ECLIPSE.", caption: "the 2024 eclipse crossing the power grid, logged by one monitoring office. #arg #unfiction #eclipse #history" }
+];
+// Resource pages.
+export const RESOURCES = [
+  { url: "/hr/?view=board&year=2000", hook: "THE BULLETIN BOARD.<br>2000.", sub: "OER // PERSONNEL OFFICE // ROOM 112", caption: "notices from the oer break room wall. the coffee rule still stands. #arg #unfiction #internetmystery #officelife" },
+  { url: "/hr/?view=forms", hook: "THERE IS A FORM<br>FOR EVERYTHING.", sub: "OER // PERSONNEL OFFICE // FORMS RACK", caption: "the personnel office forms rack. every form opens. #arg #unfiction #internetmystery #officelife" },
+  { url: "/wiki/", hook: "THE OPERATIONS<br>WIKI.", sub: "OER // WATCH FLOOR // REFERENCE", caption: "how the watch floor works, written by the people who worked it. #arg #unfiction #internetmystery #lostmedia" },
+  { url: "/sources/", hook: "EVERY DOT IS REAL.<br>THE SOURCES.", sub: "OER // SOURCE REGISTER", start: "LIVE DATA", caption: "where every event on the oer radar comes from. usgs, noaa, nws, eia and more. #arg #unfiction #weather #earthquake #data" }
+];
+
 // ---------------------------------------------------------------- scenes
 // run(page, { hold, mark, opts }) -> { hook, sub, caption } for POSTING.txt.
 // hold(seconds[, onFrame]) takes frames; mark(kind) notes a sound now.
@@ -303,14 +368,15 @@ const SCENES = {
         const m = /(\d[\d,]*)\s+CONTACTS/.exec(document.body.innerText);
         return m ? m[1] : "";
       });
-      const hook = (total ? total + " REAL EVENTS." : "REAL EVENTS.") + (wk ? " ONE WEEK." : " ONE DAY.");
+      const hook = opts.zoom && wk ? "THE WORST OF " + (total ? total + " " : "") + "<br>REAL EVENTS. ONE WEEK." :
+        (total ? total + " REAL EVENTS." : "REAL EVENTS.") + (wk ? " ONE WEEK." : " ONE DAY.");
       const sub = (wk ? "EVENT MAP // " + wk.text.replace(/ [0-9]{4}$/, "") + " - " + y.text : "OER // EVENT MAP // " + y.text);
       await caption(page, hook, sub);
       await page.evaluate(() => { const w = document.getElementById("mapWrap") || document.getElementById("mapSvg"); if (w) w.scrollIntoView({ block: "center" }); window.scrollBy(0, 20); });
       await sleep(500);
       // The week: the whole map and its counts, nothing else (owner, 2026-12-02:
       // "the map with the weekly counts and that's it").
-      if (wk) {
+      if (wk && !opts.zoom) {
         await hold(6.5, async (k) => { if (k % 30 === 0) mark("tick"); });
         return { hook, sub, caption: "every real event one monitoring office logged across the US, " + (wk.text + " to " + y.text).toLowerCase() + ". quakes, storms, the power grid. #arg #unfiction #map #earthquake #weather" };
       }
@@ -364,6 +430,7 @@ const SCENES = {
         }
       }
       await hold(3.4);
+      if (wk) return { hook, sub, caption: "the worst of a week's real events, one monitoring office, " + (wk.text + " to " + y.text).toLowerCase() + ". #arg #unfiction #map #earthquake #weather" };
       return { hook, sub, caption: "every real event one monitoring office logged across the US on " + y.text.toLowerCase() + ". quakes, storms, the power grid. #arg #unfiction #map #earthquake #weather" };
     }
   },
@@ -433,6 +500,146 @@ const SCENES = {
     }
   },
 
+  // One personnel file (2026-12-07, owner: "a personnel file vid once a
+  // week"): the photo, the file details, then the badges issued.
+  file: {
+    async run(page, { hold, mark, opts }) {
+      const HR = hrData();
+      const p = HR.people.find((x) => x.id === opts.arg) || pickFile(opts.n || 0, HR);
+      await page.goto(SITE + "/hr/?view=file&id=" + encodeURIComponent(p.id), { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Array.from(document.images).some((i) => i.complete && i.naturalWidth > 100 && i.getBoundingClientRect().width > 100), null, { timeout: 45000 }).catch(() => {});
+      await sleep(1500);
+      const hook = "ONE OF " + HR.people.length + "<br>EMPLOYEE FILES.";
+      const sub = "FILE " + p.id + " // HIRED " + p.hire.slice(0, 4);
+      await caption(page, hook, sub);
+      // Page positions of the photo, the NAME row and the badges heading.
+      const at = await page.evaluate(() => {
+        const y = (e) => (e ? Math.round(e.getBoundingClientRect().top + scrollY) : null);
+        const img = Array.from(document.images).find((i) => i.getBoundingClientRect().width > 100);
+        const leaf = (re) => Array.from(document.querySelectorAll("body *")).find((e) => !e.children.length && re.test(e.textContent.trim()));
+        return { photo: y(img), name: y(leaf(/^NAME$/)), badges: y(leaf(/^IDENTIFICATION BADGES/)), end: document.documentElement.scrollHeight - innerHeight };
+      });
+      const LINE = 200;   // just under the caption box
+      await page.evaluate((t) => window.scrollTo(0, t), Math.max(0, (at.photo || 0) - LINE));
+      await page.waitForFunction(() => Array.from(document.images).slice(0, 8).every((i) => i.complete), null, { timeout: 20000 }).catch(() => {});
+      await sleep(400);
+      await hold(1.8);
+      if (at.name) { await glide(page, hold, at.name - LINE, 0.8); mark("tick"); await hold(2.2); }
+      if (at.badges) {
+        await glide(page, hold, at.badges - LINE + 30, 1.1); mark("tick"); await hold(2.4);
+        await glide(page, hold, Math.min(at.end, at.badges - LINE + 430), 1.1); await hold(2.0);
+      }
+      const name = (p.known || p.name).toLowerCase();
+      const years = p.hire.slice(0, 4) + (p.sep ? " to " + p.sep.slice(0, 4) : "");
+      return { hook, sub, id: p.id, caption: name + ". " + p.title.toLowerCase() + ", " + years + ". one of " + HR.people.length + " files in the oer personnel office. #arg #unfiction #internetmystery #lostmedia" };
+    }
+  },
+
+  // A break-room cabinet (2026-12-07): the staff top score, then a few
+  // seconds of play (simple steady input, frame-stepped like everything else).
+  game: {
+    init: clipClockInit,
+    async run(page, { hold, mark, opts }) {
+      const g = GAMES.find((x) => x.id === opts.arg) || GAMES[(opts.n || 0) % GAMES.length];
+      await page.goto(SITE + "/arcade/" + g.id + "/", { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => { const b = document.querySelector(".shared-leaderboard-scores"); return b && /\d/.test(b.innerText) && !/LOADING/.test(b.innerText); }, null, { timeout: 45000 }).catch(() => {});
+      await sleep(1200);
+      const top = await page.evaluate(() => {
+        const b = document.querySelector(".shared-leaderboard-scores");
+        const m = b && /1\.\s+(.+?)\s+(\d[\d,]*)/.exec(b.innerText.replace(/\s+/g, " "));
+        return m ? { who: m[1].trim(), score: m[2] } : null;
+      });
+      const hook = top ? "HIGH SCORE: " + top.score + ".<br>BEAT IT." : "8 CABINETS.<br>FREE PLAY.";
+      const sub = "BREAK ROOM // CABINET " + g.cab + " // " + g.name;
+      await caption(page, hook, sub);
+      await hold(1.8);
+      const started = await page.evaluate(() => {
+        const b = Array.from(document.querySelectorAll("button, .button, [onclick]")).find((e) => /^\s*START( GAME)?\s*$/i.test(e.textContent) && e.getBoundingClientRect().width > 0);
+        if (!b) return false;
+        b.click();
+        return true;
+      });
+      if (!started) throw new Error("game " + g.id + ": no START GAME button");
+      mark("enter");
+      await sleep(300);
+      // The play area under the caption box (the touch buttons go below the fold).
+      await page.addStyleTag({ content: "#gameScreen{padding-top:150px!important}" });
+      let held = null;
+      const press = async (k) => { if (held === k) return; if (held) await page.keyboard.up(held); held = k; if (k) await page.keyboard.down(k); };
+      await hold(g.seconds || 9, async (k) => {
+        if (g.input === "move-fire") {
+          await press(Math.floor(k / 24) % 3 === 1 ? "ArrowLeft" : "ArrowRight");
+          if (k % 8 === 0) { await page.keyboard.press("Space"); mark("key"); }
+        } else if (g.input === "jump") {
+          if (k % 22 === 0) { await page.keyboard.press("Space"); mark("key"); }
+        } else if (g.input === "updown") {
+          await press(Math.floor(k / 14) % 2 ? "ArrowUp" : "ArrowDown");
+        }
+      });
+      await press(null);
+      return { hook, sub, caption: "the break room cabinets at the oer facility. can you beat the staff? " + g.name.toLowerCase() + ". #arg #unfiction #retrogaming #arcade #indiegame" };
+    }
+  },
+
+  // A real day in the watch log (2026-12-07, owner: "logs"): that day's
+  // records, gliding to the one that logged a real event, then its details.
+  log: {
+    async run(page, { hold, mark, opts }) {
+      const L = LOGS[(opts.n || 0) % LOGS.length];
+      await page.goto(SITE + "/watch/?year=" + L.day.slice(0, 4) + "&date=" + L.day, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => { const l = document.getElementById("recordList"); return l && l.children.length > 3; }, null, { timeout: 45000 });
+      await sleep(1500);
+      const sub = "OER // WATCH LOG // RECORD COPY";
+      await caption(page, L.hook, sub);
+      const ok = await page.evaluate((src) => {
+        const l = document.getElementById("recordList");
+        const re = new RegExp(src, "i");
+        const kids = Array.from(l.children);
+        const t = kids.find((e) => re.test(e.innerText));
+        if (!t) return false;
+        l.scrollIntoView({ block: "start" }); window.scrollBy(0, -200);
+        window.__clipLog = t;
+        const goal = t.offsetTop - l.offsetTop;
+        window.__clipLogGoal = Math.max(0, goal - 10);
+        l.scrollTop = Math.max(0, goal - 330);
+        return true;
+      }, L.find.source);
+      if (!ok) throw new Error("log " + L.day + ": no record matches " + L.find);
+      await sleep(600);
+      await hold(1.2, async (k) => { if (k % 10 === 0) mark("tick"); });
+      const from = await page.evaluate(() => document.getElementById("recordList").scrollTop);
+      const to = await page.evaluate(() => window.__clipLogGoal);
+      const steps = 66, e = (x) => x * x * (3 - 2 * x);
+      await hold(steps / FPS, async (k) => {
+        await page.evaluate((v) => { document.getElementById("recordList").scrollTop = v; }, from + (to - from) * e((k + 1) / steps));
+        if (k % 10 === 0) mark("tick");
+      });
+      await page.evaluate(() => { const t = window.__clipLog; t.style.outline = "2px solid #33ff33"; t.style.outlineOffset = "-2px"; });
+      await hold(1.0);
+      const opened = await page.evaluate(() => { const b = window.__clipLog.querySelector(".details-button"); if (b) { b.click(); return true; } return false; });
+      if (opened) mark("open");
+      await sleep(400);
+      await hold(4.0);
+      return { hook: L.hook, sub, caption: L.caption };
+    }
+  },
+
+  // Resources (2026-12-07, owner: "resources"): one page, a slow read down it.
+  page: {
+    async run(page, { hold, mark, opts }) {
+      const R = RESOURCES[(opts.n || 0) % RESOURCES.length];
+      await page.goto(SITE + R.url, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle").catch(() => {});
+      await sleep(2000);
+      await caption(page, R.hook, R.sub);
+      if (R.start) await page.evaluate((sel) => { const e = Array.from(document.querySelectorAll("body *")).find((x) => !x.children.length && x.textContent.trim() === sel); if (e) { e.scrollIntoView({ block: "start" }); window.scrollBy(0, -200); } }, R.start);
+      await sleep(500);
+      await hold(1.6);
+      await hold(8.0, async (k) => { await page.evaluate(() => window.scrollBy(0, 1.6)); if (k % 30 === 0) mark("tick"); });
+      return { hook: R.hook, sub: R.sub, caption: R.caption };
+    }
+  },
+
   // Kept for single runs; not in the week set (weakest for strangers).
   records: {
     async run(page, { hold, mark }) {
@@ -478,6 +685,12 @@ function stepPage(ms) {
     a.currentTime = a.__base + (w.__clipT - a.__from);
   }
   w.__clipT += ms;
+  // Games (clipClockInit): their frame callbacks run once per clip frame.
+  if (w.__clipRaf) {
+    if (w.__clipNow === undefined) w.__clipNow = performance.now();
+    w.__clipNow += ms;
+    for (const cb of w.__clipRaf.splice(0)) { try { cb(w.__clipNow); } catch (e) {} }
+  }
   if (typeof w.__clipEachStep === "function") { try { w.__clipEachStep(); } catch (e) {} }
   const sweep = document.querySelector(".radar-sweep");
   let angle = null;
@@ -507,6 +720,7 @@ async function record(browser, scene, opts, mp4) {
   const ctx = await browser.newContext({ viewport: CSS, deviceScaleFactor: SCALE, isMobile: true, hasTouch: true });
   // Skip the entry notice and the connecting screen, like a returning visitor.
   await ctx.addInitScript(() => { try { sessionStorage.setItem("oerSessionOpen", "1"); } catch (e) {} });
+  if (SCENES[scene].init) await ctx.addInitScript(SCENES[scene].init);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
 
@@ -542,6 +756,14 @@ async function record(browser, scene, opts, mp4) {
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-c:a", "aac", "-b:a", "128k", "-t", seconds.toFixed(3), "-movflags", "+faststart", mp4]);
   fs.rmSync(tmp, { recursive: true, force: true });
   return Object.assign({ scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: n }, info);
+}
+
+// The DAILY SHORT's post text: the same title shape as the best clip so far
+// ("210 REAL EVENTS. ONE DAY. // OER EVENT MAP, 01 DEC 2026 #Shorts", 515 views).
+export function dailyShortText(r, day) {
+  const text = facilityDay(new Date(day + "T18:00:00Z")).text;
+  const title = (r.hook.replace(/<br>/g, " ").trim() + " // OER EVENT MAP, " + text + " #Shorts").slice(0, 100);
+  return ["TITLE", title, "", "CAPTION", r.caption, ""].join("\r\n");
 }
 
 // ---------------------------------------------------------------- the week set
@@ -632,26 +854,57 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // --recap MONDAY [OUTDIR] [FROM]: posting days MONDAY..Sunday (or FROM..Sunday),
       // built from the finished facility week before MONDAY (Mon 00:00 - Sun 23:59 Central),
       // like the weekly YouTube summary (owner, 2026-12-02).
-      //   Mon week map + counts | Tue radar 1 | Wed busiest day's map | Thu evergreen
-      //   Fri radar 2 | Sat second-busiest day's map | Sun countdown
-      // The radar clips show the contacts on the scope when the set is built.
+      // Evening mix since 2026-12-07 (owner: "a personnel file vid once a week,
+      // ... games, logs, resources ... while sprinkling in the topics from the
+      // performing vids"; the day's map is now the morning DAILY SHORT):
+      //   Mon the week's worst contact (map) | Tue game | Wed resource page
+      //   Thu watch log day | Fri personnel file | Sat NEXUS / photo wall
+      //   Sun the loudest live radar contact
+      // Was: week map, radar 1, busiest day's map, evergreen, radar 2,
+      // second-busiest day's map, countdown.
       const mon = Date.parse(args[1] + "T12:00:00Z");
       if (!mon || new Date(mon).getUTCDay() !== 1) throw new Error("--recap needs a Monday, got " + args[1]);
       const iso = (t) => new Date(t).toISOString().slice(0, 10);
       const prev = [];
       for (let i = 7; i >= 1; i--) prev.push(iso(mon - i * 86400000));
-      const busy = await busiestDays(prev);
       const weekNo = Math.floor(mon / (7 * 86400000));
+      // Personnel files continue after the hand-scheduled set (files 0 and 1,
+      // 13 and 20 Dec 2026): file 2 in the week of 21 Dec, then one a week.
+      const fileNo = 2 + Math.max(0, Math.round((mon - Date.parse("2026-12-21T12:00:00Z")) / (7 * 86400000)));
       const plan = [
-        ["map", { week: prev[6] }], ["radar", { n: 1 }], ["map", { day: busy[0] }],
+        ["map", { week: prev[6], zoom: true }], ["game", { n: weekNo }], ["page", { n: weekNo }],
+        ["log", { n: weekNo }], ["file", { n: fileNo }],
         [["personnel", "sealed", "uptime"][weekNo % 3], { offset: (weekNo % 6) * 700 }],
-        ["radar", { n: 2 }], ["map", { day: busy[1] }], ["countdown"]
+        ["radar", { n: 1 }]
       ];
       const from = args[3] ? Date.parse(args[3] + "T12:00:00Z") : mon;
       const days = [];
       plan.forEach((w, i) => { const t = mon + i * 86400000; if (t >= from) days.push({ date: new Date(t), scene: w[0], opts: Object.assign({}, w[1] || {}, w[0] === "map" && w[1] && w[1].week ? { tag: "WEEK" } : {}) }); });
-      console.log("week " + prev[0] + " to " + prev[6] + ", busiest " + busy.slice(0, 2).join(", "));
+      console.log("week " + prev[0] + " to " + prev[6]);
       await week(browser, new Date(mon), null, days, args[2] ? path.resolve(args[2]) : null);
+    } else if (args[0] === "--daily") {
+      // --daily DAY OUTDIR: the DAILY SHORT (brief.yml, after the briefing).
+      const day = args[1];
+      if (!/^\d{4}-\d\d-\d\d$/.test(day || "")) throw new Error("--daily needs a day");
+      const dir = path.resolve(args[2] || OUT);
+      fs.mkdirSync(dir, { recursive: true });
+      const base = "OER-DAILY-BRIEFING-" + day + "-SHORT";
+      const r = await record(browser, "map", { day }, path.join(dir, base + ".mp4"));
+      fs.writeFileSync(path.join(dir, base + ".txt"), dailyShortText(r, day));
+      console.log(base + ".mp4: " + r.seconds + " s  // " + r.hook);
+    } else if (args[0] === "--list") {
+      // --list FIRST OUTDIR scene[:arg] ...: one clip a day from FIRST, in the
+      // order given (2026-12-07: the evergreen set, owner: "not date or event related").
+      const first = Date.parse(args[1] + "T12:00:00Z");
+      if (!first) throw new Error("--list needs a first day");
+      const days = args.slice(3).map((a, i) => {
+        const [scene, n] = a.split(":");
+        if (!SCENES[scene]) throw new Error("unknown scene " + scene);
+        const opts = n ? (/^\d+$/.test(n) ? { n: Number(n) } : { arg: n }) : {};
+        opts.tag = n ? String(n).toUpperCase() : "";
+        return { date: new Date(first + i * 86400000), scene, opts };
+      });
+      await week(browser, new Date(first), null, days, path.resolve(args[2]));
     } else if (args[0] === "--set") {
       // --set FIRST LAST [OUTDIR]: the weekly plan for each day FIRST..LAST.
       const a = new Date(args[1] + "T12:00:00Z"), b = new Date(args[2] + "T12:00:00Z");
@@ -675,7 +928,7 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       for (const a of args.length ? args : ["radar"]) {
         const [scene, n] = a.split(":");
         if (!SCENES[scene]) { console.log("unknown scene " + scene); continue; }
-        const opts = n ? { n: Number(n) } : {};
+        const opts = n ? (/^\d+$/.test(n) ? { n: Number(n) } : { arg: n }) : {};
         const r = await record(browser, scene, opts, path.join(OUT, "OER-CLIP-" + scene.toUpperCase() + (n ? "-" + n : "") + "-" + day + ".mp4"));
         console.log(r.scene + ": " + r.seconds + " s, " + r.frames + " frames  " + r.mp4 + "  // " + r.hook);
       }

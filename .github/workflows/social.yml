@@ -5,15 +5,17 @@
 # very short weekly recap. the map with the weekly counts"). Every Monday
 # early: one short 9:16 clip per posting day, Monday through Sunday, made
 # from the facility week that just ended by recap/build/clips.mjs --recap
-# (plan in clips.mjs: week map, radar, busiest day's map, evergreen, radar,
-# second-busiest day's map, countdown), filed as the GitHub Release
+# (plan in clips.mjs since 2026-12-07: the week's worst contact, game,
+# resource page, watch log day, personnel file, NEXUS / photo wall, live
+# radar; the day's map is the morning DAILY SHORT in brief.yml), filed as the GitHub Release
 # social-<first>_<sunday> with POSTING.txt (day + caption).
 # Apps Script (SocialClips.js) copies the release into Google Drive
 # (TGD_Social/<first>_<last>) and emails the posting list; the owner
 # schedules them on TikTok / Shorts / Reels in one sitting. Never posts.
 #
 # A set starts the day after the last filed set ends (the hand-made first
-# set ran 2026-12-03..2026-12-10), so no day gets two clips. The newest 4
+# set ran 2026-12-03..2026-12-10; the hand-scheduled evergreen set
+# 2026-12-10..2026-12-23), so no day gets two clips. The newest 4
 # sets are kept.
 #
 # Manual run (Actions > Social clips > Run workflow): a Monday (empty = this
@@ -48,7 +50,7 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
-      FIRST_SET_END: "2026-12-10"
+      FIRST_SET_END: "2026-12-23"
     steps:
       - uses: actions/checkout@v5
 
