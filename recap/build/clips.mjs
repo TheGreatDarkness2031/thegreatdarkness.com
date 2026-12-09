@@ -458,6 +458,28 @@ const SCENES = {
         }
       }
       await hold(3.4);
+      // Sign-off (owner, 2026-12-09; "leave the CT off"): the daily Short ends
+      // on a log line that says it comes back every morning, typed out under
+      // the caption (DAILY_SIGNOFF). The weekly set's map clips have none.
+      if (opts.signoff) {
+        await page.evaluate((line) => {
+          const cap = document.querySelector("#oerClipCap > div");
+          const top = cap ? cap.getBoundingClientRect().bottom + 10 : 200;
+          const d = document.createElement("div");
+          d.id = "oerClipSign";
+          d.style.cssText = "position:fixed;left:8px;right:44px;top:" + top + "px;z-index:2147483646;background:rgba(0,0,0,.9);border:2px solid #33ff33;" +
+            "padding:8px;text-align:center;font-family:Courier New,monospace;font-size:17px;font-weight:bold;color:#33ff33;letter-spacing:1px;line-height:1.3;white-space:pre-line;pointer-events:none;box-shadow:0 0 18px rgba(51,255,51,.35)";
+          d.dataset.full = line; d.textContent = " ";
+          document.body.appendChild(d);
+        }, opts.signoff);
+        const full = opts.signoff, per = 3;
+        await hold(Math.ceil(full.length / per) / FPS * 2, async (k) => {
+          const n = Math.min(full.length, Math.floor(k / 2) * per + per);
+          await page.evaluate((n) => { const d = document.getElementById("oerClipSign"); if (d) d.textContent = d.dataset.full.slice(0, n); }, n);
+          if (k % 2 === 0) mark("key");
+        });
+        await hold(1.0);   // short end hold: ~10 s clip (owner, 2026-12-09)
+      }
       // Hashtags follow the contact the clip zooms into (owner, 2026-12-09).
       const card = target ? await page.evaluate(() => { const d = document.getElementById("detail"); return d ? d.innerText : ""; }) : "";
       const tags = focusTags(typeof target === "string" ? target : "", card);
@@ -791,6 +813,7 @@ async function record(browser, scene, opts, mp4) {
 
 // The DAILY SHORT's post text: the same title shape as the best clip so far
 // ("210 REAL EVENTS. ONE DAY. // OER EVENT MAP, 01 DEC 2026 #Shorts", 515 views).
+export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00";
 export function dailyShortText(r, day) {
   const text = facilityDay(new Date(day + "T18:00:00Z")).text;
   const title = (r.hook.replace(/<br>/g, " ").trim() + " // OER EVENT MAP, " + text + " #Shorts").slice(0, 100);
@@ -920,7 +943,8 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       const dir = path.resolve(args[2] || OUT);
       fs.mkdirSync(dir, { recursive: true });
       const base = "OER-DAILY-BRIEFING-" + day + "-SHORT";
-      const r = await record(browser, "map", { day }, path.join(dir, base + ".mp4"));
+      const signoff = DAILY_SIGNOFF;
+      const r = await record(browser, "map", Object.assign({ day }, signoff ? { signoff } : {}), path.join(dir, base + ".mp4"));
       fs.writeFileSync(path.join(dir, base + ".txt"), dailyShortText(r, day));
       console.log(base + ".mp4: " + r.seconds + " s  // " + r.hook);
     } else if (args[0] === "--list") {
