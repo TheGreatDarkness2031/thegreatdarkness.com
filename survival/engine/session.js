@@ -174,7 +174,7 @@
   // the orders can't fix, rain coming with no cover, the fire running out of wood,
   // the tide turning. "until something happens" stops at 12 hours anyway.
   var WAIT_CAP = 12 * 60, WAIT_STEP = 30;
-  var RANK = { temp: ["OK", "COLD", "SHIVERING", "HYPOTHERMIC", "SEVERE HYPOTHERMIA"], wet: ["DRY", "DAMP", "WET", "SOAKED"], water: ["OK", "THIRSTY", "DEHYDRATED", "SEVERELY DEHYDRATED"],
+  var RANK = { temp: ["OK", "COLD", "SHIVERING", "HYPOTHERMIC", "MODERATE HYPOTHERMIA"], wet: ["DRY", "DAMP", "WET", "SOAKED"], water: ["OK", "THIRSTY", "DEHYDRATED", "SEVERELY DEHYDRATED"],
     sleep: ["RESTED", "TIRED", "EXHAUSTED", "SPENT"], food: ["OK", "HUNGRY", "WEAK FROM HUNGER", "VERY WEAK FROM HUNGER", "STARVING", "WASTING"] };
   var RAIN_NOTICE = /^(It starts to rain\.|The rain settles in|The rain stops\.|Snowflakes start|The snow comes thick|The snow stops\.)/;
   function woodTrouble(g) {
@@ -238,7 +238,7 @@
   // A line in the story that is not an action's own (logged, so a replay writes it too).
   function note(g, text) { G.log(g, text); g.actions.push(["~note", text]); }
 
-  var FEEL = { OK: "warm enough", COLD: "cold", SHIVERING: "shivering", HYPOTHERMIC: "dangerously cold", "SEVERE HYPOTHERMIA": "dying of cold" };
+  var FEEL = { OK: "warm enough", COLD: "cold", SHIVERING: "shivering", HYPOTHERMIC: "dangerously cold", "MODERATE HYPOTHERMIA": "dying of cold" };
   function awaySummary(g, sc, minutes, fireAtStart, journal) {
     var out = [(Math.round(minutes / 6) / 10) + " hours passed out there."];
     if (g.over) return out.concat([g.over.result === "RESCUED" ? "You were found." : "You did not survive."]).join(" ");
@@ -281,7 +281,7 @@
     var dawn = w.dark ? " Dawn is about " + Math.round(sunrise / 60) + " hours off." : "";
     out.push("You are in the " + sc.zones[g.zone].name.toLowerCase() + ". " + skyText(w) + lightLeft + dawn);
     var urgent = [];
-    if (d.temp === "SEVERE HYPOTHERMIA") urgent.push("You have stopped shivering. Your thoughts are slow and thick. You are dying of cold.");
+    if (d.temp === "MODERATE HYPOTHERMIA") urgent.push((g.body.coreC <= B.C.CORE_SHIVER_STOP + 0.5 ? "You have stopped shivering." : "Your shivering comes in weak bursts now.") + " Your thoughts are slow and thick. You are dying of cold.");
     else if (d.temp === "HYPOTHERMIC") urgent.push("You are shaking hard and your fingers won't work properly. You need to get warm now.");
     else if (d.temp === "SHIVERING") urgent.push("You are shivering.");
     if (d.wet === "SOAKED" || d.wet === "WET") urgent.push("Your clothes are " + d.wet.toLowerCase() + "; " + ((sc.say && sc.say.wet_clothes) || "cotton holds almost no warmth like this."));
@@ -423,7 +423,7 @@
 
   // Gather again and again: N times or until dark. Stops early when something
   // happens (an event, the weather), the body gets worse, or the action fails.
-  var WORSE = { temp: ["OK", "COLD", "SHIVERING", "HYPOTHERMIC", "SEVERE HYPOTHERMIA"], wet: ["DRY", "DAMP", "WET", "SOAKED"] };
+  var WORSE = { temp: ["OK", "COLD", "SHIVERING", "HYPOTHERMIC", "MODERATE HYPOTHERMIA"], wet: ["DRY", "DAMP", "WET", "SOAKED"] };
   function repeat(g, sc, id, arg, times) {
     var untilDark = times === "dark", n = untilDark ? 16 : Math.max(1, Math.min(12, +times || 1));
     var before = g.min, done = 0, last = null, journal = [], stop = "";
@@ -525,10 +525,10 @@
       if (g.over.cause === "HYPOTHERMIA" && st.severeAt) {
         var s = st.severeAt;
         lines.push("It was decided around " + K.label(sc, s.min) + ", when your body temperature fell below " + W.tempF(32, 1) + " " +
-          (s.shelter ? "in your shelter" : "in the open") + " at the " + sc.zones[s.zone].name.toLowerCase() + (s.wet > 50 ? ", soaked through" : "") + (s.fire === "none" ? ", with no fire" : "") + ". After that, shivering stops and the body cannot warm itself.");
+          (s.shelter ? "in your shelter" : "in the open") + " at the " + sc.zones[s.zone].name.toLowerCase() + (s.wet > 50 ? ", soaked through" : "") + (s.fire === "none" ? ", with no fire" : "") + ". After that, shivering fades out and the body cannot warm itself.");
       }
       if (g.over.cause === "DEHYDRATION" && st.thirstyAt) lines.push("It was decided around " + K.label(sc, st.thirstyAt) + ", when you were 5 litres short and your thinking began to fail.");
-      if (g.over.cause === "INFECTION") lines.push("The cut was never cleaned. Washing it out the day it happened, or hot soaks once it turned, would very likely have saved you.");
+      if (g.over.cause === "INFECTION") lines.push("The cut was never cleaned. Washing it out the day it happened, or hot soaks every few hours once it turned, would very likely have saved you. Once the red streaks and fever came, it needed antibiotics.");
       if (g.over.cause === "SHELLFISH POISONING") lines.push("Paralytic shellfish poison is made by algae and builds up in mussels and clams. It looks, smells and tastes of nothing, and cooking does not destroy it. Coastal areas close shellfish beds when it is found; out here there was no way to know.");
       if (g.over.cause === "DROWNING") lines.push("The rocks you were on are cut off at high tide. Watch the tide line and the time; the sea comes back twice a day.");
     }
@@ -551,6 +551,11 @@
         else after.push("The next day, a stomach bug from the " + (p.why || "water") + " caught up with you in hospital.");
       });
       if (g.body.illnesses.some(function (i) { return i.kind === "GIARDIA"; })) after.push("The doctors treated the giardiasis you picked up from untreated water.");
+      g.body.injuries.forEach(function (i) {
+        if (i.kind !== "INFECTED CUT" || i.healed) return;
+        after.push(i.spread ? "The infection from the cut had spread into your arm and blood. In hospital it took antibiotics through a drip to stop it; nothing out there could have."
+          : "A doctor opened and cleaned the infected cut and gave you antibiotics.");
+      });
       if (st.rawCrayfish) after.push("You ate crayfish raw. In parts of North America they carry a lung fluke (Paragonimus) whose symptoms take weeks to appear; cooking kills it.");
     }
     return {

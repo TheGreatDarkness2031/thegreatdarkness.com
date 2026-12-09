@@ -102,7 +102,7 @@
         { text: "A burning fire", have: function (g) { return G.fireBurning(g); } },
         { text: "2 flat stones to heat", have: function (g) { return G.has(g, "stones", 2); }, by: "gather_stones" }
       ],
-      note: "Hot stones dropped in until the water rolls. Untreated water is usually the right risk in a short emergency." }
+      note: function (g, sc) { return "Hot stones dropped in until the water rolls, then more to hold it at a rolling boil for " + ((sc && sc.say && sc.say.boil_time) || "a full minute") + ". Untreated water is usually the right risk in a short emergency."; } }
   ];
   var byTarget = {};
   RECIPES.forEach(function (r) { byTarget[r.id] = r; });

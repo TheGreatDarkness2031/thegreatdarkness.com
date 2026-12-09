@@ -29,7 +29,10 @@
     // Thresholds.
     WATER_THIRSTY: 1.5, WATER_WEAK: 3, WATER_CONFUSED: 5, WATER_DEAD: 7,
     KCAL_LOW: 2500, KCAL_VERY_LOW: 5000, KCAL_STARVING: 10000, KCAL_WASTING: 20000,
-    CORE_COLD: 36.0, CORE_MILD: 35.0, CORE_SEVERE: 32.0, CORE_DEAD: 28.0,
+    // Wilderness Medical Society staging (2019): mild 35-32 C, moderate 32-28 C,
+    // severe below 28 C (the game ends there). Shivering fades from 32 C and is
+    // gone by 30 C.
+    CORE_COLD: 36.0, CORE_MILD: 35.0, CORE_MODERATE: 32.0, CORE_SHIVER_STOP: 30.0, CORE_DEAD: 28.0,
     SLEEP_TIRED: 4, SLEEP_EXHAUSTED: 8, SLEEP_SPENT: 14,
     STEP_MIN: 5
   };
@@ -96,8 +99,9 @@
   }
 
   function shiverFor(body, activity) {
-    if (body.coreC >= 36.8 || body.coreC <= C.CORE_SEVERE) return 0;
+    if (body.coreC >= 36.8 || body.coreC <= C.CORE_SHIVER_STOP) return 0;
     var s = C.SHIVER_MAX_W * clamp((36.8 - body.coreC) / 1.0, 0, 1);
+    if (body.coreC < C.CORE_MODERATE) s *= (body.coreC - C.CORE_SHIVER_STOP) / (C.CORE_MODERATE - C.CORE_SHIVER_STOP);
     if (body.kcalDeficit > C.KCAL_STARVING) s *= 0.3;
     else if (body.kcalDeficit > C.KCAL_VERY_LOW) s *= 0.4;
     else if (body.kcalDeficit > C.KCAL_LOW) s *= 0.7;
@@ -207,8 +211,8 @@
     return {
       timeMult: slow,
       fumble: clamp(fumble, 0, 0.8),
-      canFineWork: body.coreC > C.CORE_SEVERE && body.waterShortL < C.WATER_CONFUSED + 1,
-      confused: body.coreC < C.CORE_SEVERE + 1 || body.waterShortL >= C.WATER_CONFUSED
+      canFineWork: body.coreC > C.CORE_MODERATE && body.waterShortL < C.WATER_CONFUSED + 1,
+      confused: body.coreC < C.CORE_MODERATE + 1 || body.waterShortL >= C.WATER_CONFUSED
     };
   }
 
@@ -218,13 +222,13 @@
     return {
       water: w >= C.WATER_CONFUSED ? "SEVERELY DEHYDRATED" : w >= C.WATER_WEAK ? "DEHYDRATED" : w >= C.WATER_THIRSTY ? "THIRSTY" : "OK",
       food: k >= C.KCAL_WASTING ? "WASTING" : k >= C.KCAL_STARVING ? "STARVING" : k >= C.KCAL_VERY_LOW ? "VERY WEAK FROM HUNGER" : k >= C.KCAL_LOW ? "WEAK FROM HUNGER" : k >= 1200 ? "HUNGRY" : "OK",
-      temp: c < C.CORE_SEVERE ? "SEVERE HYPOTHERMIA" : c < C.CORE_MILD ? "HYPOTHERMIC" : c < C.CORE_COLD ? "SHIVERING" : c < 36.6 ? "COLD" : "OK",
+      temp: c < C.CORE_MODERATE ? "MODERATE HYPOTHERMIA" : c < C.CORE_MILD ? "HYPOTHERMIC" : c < C.CORE_COLD ? "SHIVERING" : c < 36.6 ? "COLD" : "OK",
       wet: wet >= 70 ? "SOAKED" : wet >= 35 ? "WET" : wet >= 10 ? "DAMP" : "DRY",
       sleep: s >= C.SLEEP_SPENT ? "SPENT" : s >= C.SLEEP_EXHAUSTED ? "EXHAUSTED" : s >= C.SLEEP_TIRED ? "TIRED" : "RESTED"
     };
   }
 
-  var api = { C: C, newBody: newBody, step: step, drink: drink, eat: eat, effects: effects, describe: describe, heatFlow: heatFlow, clothingClo: clothingClo };
+  var api = { C: C, shiverFor: shiverFor, newBody: newBody, step: step, drink: drink, eat: eat, effects: effects, describe: describe, heatFlow: heatFlow, clothingClo: clothingClo };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.body = api; }
 })(this);

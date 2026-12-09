@@ -32,7 +32,9 @@
       if (c.w.windKmh > 20) q *= 0.7;
       return clamp(q, 0.05, 0.95);
     }
-    var p = method === "bow" ? 0.35 + Math.min(0.3, g.practice.bow * 0.1) : 0.12 + Math.min(0.2, g.practice.hand * 0.04);
+    // 2026-12-08 accuracy check: friction fire is hard even for practised hands
+    // (Backpacker, Outdoor Life); was bow 0.35 (+0.1, max +0.3), hand 0.12 (+0.04, max +0.2).
+    var p = method === "bow" ? 0.20 + Math.min(0.25, g.practice.bow * 0.06) : 0.05 + Math.min(0.12, g.practice.hand * 0.02);
     p *= bundle;                                       // tinder quality (0.8-1.2)
     if (c.G.has(g, "pitch")) p *= 1.15;
     p *= 1 - 0.8 * Math.max(g.damp.tinder, g.damp.kindling * 0.7);
@@ -113,11 +115,14 @@
     var I = ILLS[kind], onset = g.min + Math.round((onsetFrom + r("onset" + kind) * (onsetTo - onsetFrom)) * 60);
     g.pending.push({ kind: kind, onsetMin: onset, hours: I.hours, waterLH: I.waterLH, kcalLH: I.kcalLH, why: why, text: I.text });
   }
+  // Giardia per untreated drink of clear wild water: about 1 in 80 (2026-12-08; was 0.04).
+  // Welch 2000 (systematic review): the risk from North American wilderness water is low.
+  var GIARDIA_PER_DRINK = 0.012;
   function untreatedWater(g, r, why) {
     g.stats.untreatedDrinks++;
     var muddy = (g.friction || []).some(function (f) { return f.kind === "TREMOR" && g.min >= f.fromMin && g.min < f.fromMin + 12 * 60; });
     scheduleIllness(g, r, "STOMACH ILLNESS", muddy ? 0.12 : 0.06, 12, 48, why);
-    scheduleIllness(g, r, "GIARDIA", 0.04, 7 * 24, 14 * 24, why);
+    scheduleIllness(g, r, "GIARDIA", GIARDIA_PER_DRINK, 7 * 24, 14 * 24, why);
   }
 
   function injure(g, kind, text) {
@@ -357,10 +362,12 @@
         return "You lay big wood on the coals and cover the fire with ash. It will burn slow and low for hours."; } },
     { id: "boil_water", name: "Boil water with hot stones", verbs: ["boil water", "purify water", "heat water", "boil"], minutes: 45, act: "work",
       need: function (g, c) { if (!g.bowl) return "You have nothing to boil water in."; if (!g.bowl.litres) return "The bowl is empty."; if (!c.G.fireBurning(g)) return "You need a burning fire to heat stones."; return c.G.has(g, "stones", 2) ? null : "You need two stones to heat."; },
-      run: function (g) {
+      run: function (g, c) {
+        // CDC: a rolling boil for 1 minute; 3 minutes above 6,500 ft (sc.say.boil_time).
+        var hold = "keep feeding in hot stones to hold it at a rolling boil for " + T(c, "boil_time", "a full minute");
         g.bowl.safe = true;
-        if (g.bottle && !g.bottle.litres) { g.bottle.litres = Math.min(g.bottle.cap || 1, g.bowl.litres); g.bottle.safe = true; g.bowl.litres -= g.bottle.litres; return "You drop fire-hot stones into the bowl until the water rolls, let it cool and pour it into the bottle. It's safe to drink."; }
-        return "You drop fire-hot stones into the bowl, one after another, until the water rolls. It's safe to drink.";
+        if (g.bottle && !g.bottle.litres) { g.bottle.litres = Math.min(g.bottle.cap || 1, g.bowl.litres); g.bottle.safe = true; g.bowl.litres -= g.bottle.litres; return "You drop fire-hot stones into the bowl until the water rolls, " + hold + ", then let it cool and pour it into the bottle. It's safe to drink."; }
+        return "You drop fire-hot stones into the bowl, one after another, until the water rolls, and " + hold + ". It's safe to drink.";
       } },
     { id: "fill_bowl", name: "Fill your water container", verbs: ["fill bowl", "fill bottle", "get water", "collect water", "carry water", "fill"], minutes: 5,
       need: function (g, c) { if (!g.bowl && !g.bottle) return "You have nothing to carry water in."; return res(c, "water") ? null : "There's no water here."; },
@@ -444,20 +451,36 @@
     { id: "dry_by_fire", name: "Dry off by the fire", verbs: ["dry clothes", "dry off", "warm up", "warm by fire", "dry by fire"], minutes: 60, act: "rest", fixedTime: true,
       need: function (g, c) { return c.G.fireBurning(g) ? null : "You need a fire."; },
       run: function (g, c) { return g.body.wetPct > 20 ? T(c, "dry_by_fire", "You turn slowly in front of the fire. Steam lifts off your jeans.") : "You sit close to the fire, warm through for the first time in a while."; } },
-    { id: "treat_cut", name: "Clean the cut", verbs: ["treat cut", "clean cut", "wash wound", "clean wound", "bandage"], minutes: 10,
+    { id: "treat_cut", name: "Clean the cut", verbs: ["treat cut", "clean cut", "wash wound", "clean wound", "bandage", "soak cut", "soak hand", "hot soak"], minutes: 10,
       need: function (g, c) {
         var bad = g.body.injuries.filter(function (i) { return i.kind === "INFECTED CUT"; })[0];
-        if (bad) return g.bowl && g.bowl.litres && c.G.fireBurning(g) && c.G.has(g, "stones", 2) ? null : "The cut is infected. You need hot water: a bowl of water, a fire and stones to heat it.";
+        if (bad) {
+          var last = (bad.soaks || []).slice(-1)[0];
+          if (last != null && g.min - last < c.G.INFECT.SOAK_GAP_H * 60) return "You soaked it a short while ago. Give it a couple of hours between soaks.";
+          return g.bowl && g.bowl.litres && c.G.fireBurning(g) && c.G.has(g, "stones", 2) ? null : "The cut is infected. You need hot water: a bowl of water, a fire and stones to heat it.";
+        }
         var cut = g.body.injuries.filter(function (i) { return i.kind === "CUT HAND" && !i.cleaned && !i.healed; })[0];
         if (!cut) return "You have no cut that needs cleaning.";
         return res(c, "water") || (g.bowl && g.bowl.litres) ? null : "You need water to wash it.";
       },
-      run: function (g) {
+      run: function (g, c) {
         var bad = g.body.injuries.filter(function (i) { return i.kind === "INFECTED CUT"; })[0];
         if (bad) {
-          bad.kind = "CUT HAND"; bad.cleaned = true; bad.healMin = g.min + 96 * 60; bad.deathAt = null; bad.spread = false;
-          g.body.illnesses.forEach(function (i) { if (i.kind === "FEVER") { i.active = false; i.endMin = g.min; } });
-          return "You soak the hand in water as hot as you can stand, again and again, and press the wound until it drains. The throbbing eases.";
+          var I = c.G.INFECT, soak = "You soak the hand in water as hot as you can stand, again and again, and press the wound until it drains.";
+          if (bad.spread) {
+            var add = Math.min(I.DELAY_H, I.DELAY_MAX_H - (bad.delayedH || 0));
+            bad.deathAt += add * 60; bad.delayedH = (bad.delayedH || 0) + add;
+            (bad.soaks = bad.soaks || []).push(g.min);
+            return soak + " The throbbing eases a little, but the red streaks are still there and the fever doesn't break.";
+          }
+          bad.soaks = (bad.soaks || []).filter(function (m) { return g.min - m < I.SOAK_WINDOW_H * 60; });
+          bad.soaks.push(g.min);
+          bad.spreadAt = Math.max(bad.spreadAt || 0, g.min + I.HOLD_H * 60);
+          if (bad.soaks.length >= I.SOAKS) {
+            bad.kind = "CUT HAND"; bad.cleaned = true; bad.healMin = g.min + 96 * 60; bad.deathAt = null; bad.spread = false; bad.soaks = [];
+            return soak + " The swelling has gone down and the heat has gone out of it. The cut looks clean now.";
+          }
+          return soak + (bad.soaks.length === 1 ? " The throbbing eases for now. One soak won't clear it: it needs more, a couple of hours apart." : " The swelling is going down. Another soak in a couple of hours should clear it.");
         }
         g.body.injuries.forEach(function (i) { if (i.kind === "CUT HAND") i.cleaned = true; });
         return "You wash the cut until it runs clean and press it closed.";
@@ -536,7 +559,7 @@
     forageActions(sc).forEach(function (d) { if (!byId[d.id]) { list.push(d); byId[d.id] = d; } });
   }
 
-  var api = { list: list, byId: byId, fireChance: fireChance, lookText: lookText, ILLS: ILLS, addScenario: addScenario, T: T };
+  var api = { list: list, byId: byId, fireChance: fireChance, lookText: lookText, ILLS: ILLS, GIARDIA_PER_DRINK: GIARDIA_PER_DRINK, addScenario: addScenario, T: T };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.actions = api; }
 })(this);

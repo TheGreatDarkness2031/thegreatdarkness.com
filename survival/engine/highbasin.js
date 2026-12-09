@@ -91,6 +91,7 @@
       mirror_spotted: "You catch the sun in the glass and sweep it across the helicopter. It turns toward you at once and comes in low. They've seen you.",
       mirror_after: "You keep flashing until the helicopter is overhead.",
       mirror_missed: "You sweep the flash across the sky where the helicopter went. Nothing.",
+      boil_time: "a good three minutes at this height",
       wet_clothes: "the fleece still holds some warmth, but the wind goes straight through wet layers.",
       gather_stones: "You pry two flat slabs of rock loose.",
       drink: "You kneel at the edge of the water and drink. It's so cold it makes your teeth ache.",

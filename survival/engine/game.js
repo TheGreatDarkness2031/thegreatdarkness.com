@@ -297,7 +297,15 @@
     light_30m: "Half an hour of daylight left, maybe less. Dark is coming."
   };
 
-  // Injuries heal; an uncleaned cut can turn bad (infection, then blood poisoning).
+  // Injuries heal; an uncleaned cut can turn bad (2026-12-08 accuracy check, NOLS +
+  // Wilderness Medical Society wound guidance). Stage 1, a local infection (hot,
+  // swollen, throbbing, pus): hot soaks clear it in the field, but it takes
+  // INFECT.SOAKS of them, each at least SOAK_GAP_H after the last, within
+  // SOAK_WINDOW_H; a soak also holds it from spreading for HOLD_H. Left alone
+  // SPREAD_H after onset it spreads (red streaks, fever, chills): that needs
+  // antibiotics. Soaks then only buy DELAY_H each (DELAY_MAX_H in all); death
+  // DEATH_H after it spread. Rescue is the cure (epilogue).
+  var INFECT = { SPREAD_H: 60, DEATH_H: 72, SOAKS: 3, SOAK_GAP_H: 2, SOAK_WINDOW_H: 24, HOLD_H: 24, DELAY_H: 12, DELAY_MAX_H: 48 };
   function heal(g, t) {
     g.body.injuries.forEach(function (i) {
       if (i.healed) return;
@@ -305,13 +313,13 @@
         i.infectAt = World.roll(g.seed, "infect", i.atMin) < 0.35 ? i.atMin + 48 * 60 : -1;
       }
       if (i.kind === "CUT HAND" && i.infectAt > 0 && !i.cleaned && t >= i.infectAt) {
-        i.kind = "INFECTED CUT"; i.infectedAt = t; i.healMin = null;
-        g.body.illnesses.push({ kind: "FEVER", active: true, waterLH: 0.04, kcalLH: 40, endMin: Infinity, from: "cut" });
-        log(g, "Your hand is hot, swollen and throbbing, red streaking up from the cut. You feel feverish.", t);
+        i.kind = "INFECTED CUT"; i.infectedAt = t; i.healMin = null; i.spreadAt = t + INFECT.SPREAD_H * 60; i.soaks = [];
+        log(g, "The cut on your hand is hot, swollen and throbbing. The skin around it is tight and red, and pus has gathered under it. It's infected.", t);
       }
-      if (i.kind === "INFECTED CUT" && t - i.infectedAt >= 5 * 24 * 60 && !i.spread) {
-        i.spread = true; i.deathAt = t + 48 * 60;
-        log(g, "Red lines have spread up past your wrist. Shaking chills come and go. This is getting serious.", t);
+      if (i.kind === "INFECTED CUT" && !i.spread && t >= (i.spreadAt || i.infectedAt + INFECT.SPREAD_H * 60)) {
+        i.spread = true; i.deathAt = t + INFECT.DEATH_H * 60; i.delayedH = 0;
+        g.body.illnesses.push({ kind: "FEVER", active: true, waterLH: 0.04, kcalLH: 40, endMin: 1e9, from: "cut" });   // lasts (not Infinity: JSON turns that into null, which ended the fever at once)
+        log(g, "Red streaks run from the cut up the inside of your arm. You are burning with fever, and shaking chills come and go. This has gone past what hot water can fix.", t);
       }
       if (i.kind === "INFECTED CUT" && i.deathAt && t >= i.deathAt && g.body.alive) {
         g.body.alive = false; g.body.cause = "INFECTION"; g.body.diedAtMin = t;
@@ -510,7 +518,7 @@
   function fmtH(m) { m = Math.ceil(m / 15) * 15; return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + m % 60 : "") : m + " MIN"; }
 
   var api = {
-    ITEMS: ITEMS, LIGHT_SAY: LIGHT_SAY, woodMin: woodMin, woodWords: woodWords, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
+    ITEMS: ITEMS, LIGHT_SAY: LIGHT_SAY, INFECT: INFECT, woodMin: woodMin, woodWords: woodWords, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
     newGame: newGame, registerScenario: registerScenario, perform: perform, blocked: blocked, trend: trend, ctx: ctx, advance: advance, levelOf: levelOf, findability: findability, spot: spot, deathText: deathText, available: available, status: status,
     effects: effects, fireAt: fireAt, fireBurning: fireBurning, shelterHere: shelterHere, fireHeat: fireHeat,
     has: has, add: add, pile: pile, near: near, useNear: useNear, carried: carried, room: room,

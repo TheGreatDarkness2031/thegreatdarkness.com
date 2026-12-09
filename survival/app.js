@@ -122,7 +122,7 @@
   }
 
   // ---- drawing ----
-  function wordClass(w) { return /^(OK|DRY|RESTED|NONE)$/.test(w) ? "ok" : /SEVERE|HYPOTHERMIC|SOAKED|STARVING|WASTING|SPENT|DEHYDRATED/.test(w) ? "bad" : "warn"; }
+  function wordClass(w) { return /^(OK|DRY|RESTED|NONE)$/.test(w) ? "ok" : /SEVERE|HYPOTHERMI|SOAKED|STARVING|WASTING|SPENT|DEHYDRATED/.test(w) ? "bad" : "warn"; }
 
   function render() {
     if (game.over) return endScreen();
