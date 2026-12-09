@@ -45,7 +45,8 @@ export function entryFor(release, data) {
   };
 }
 
-// DAILY BRIEFING (2026-11-30): releases brief-<day>, the last 7 kept by the daily job.
+// DAILY BRIEFING (2026-11-30): releases brief-<day>; all kept since 2026-12-09,
+// the page lists the newest 7 (only their day files are read).
 export function entryForDay(release, data) {
   const key = data.summary.week;
   const asset = (n) => { const a = (release.assets || []).find((x) => x.name === n); return a ? a.browser_download_url : ""; };
@@ -94,10 +95,21 @@ function write(weeks, datas, days) {
 async function fromReleases() {
   const headers = { accept: "application/vnd.github+json" };
   if (process.env.GITHUB_TOKEN) headers.authorization = "Bearer " + process.env.GITHUB_TOKEN;
-  const releases = await getJson("https://api.github.com/repos/" + REPO + "/releases?per_page=100", headers);
+  // Every page of releases: daily briefings are all kept (2026-12-09), so
+  // there are soon more than 100 and the weekly ones would fall off page 1.
+  const releases = [];
+  for (let page = 1; page <= 50; page++) {
+    const part = await getJson("https://api.github.com/repos/" + REPO + "/releases?per_page=100&page=" + page, headers);
+    if (!Array.isArray(part) || !part.length) break;
+    releases.push(...part);
+    if (part.length < 100) break;
+  }
+  const newestDays = releases.map((r) => (/^brief-(\d{4}-\d{2}-\d{2})$/.exec(r.tag_name || "") || [])[1])
+    .filter(Boolean).sort().reverse().slice(0, 7);
   const weeks = [], datas = {}, days = [];
   for (const r of releases) {
     const dm = /^brief-(\d{4}-\d{2}-\d{2})$/.exec(r.tag_name || "");
+    if (dm && newestDays.indexOf(dm[1]) === -1) continue;
     if (dm && !r.draft && !r.prerelease) {
       const a = (r.assets || []).find((x) => x.name === dm[1] + ".json");
       if (!a) continue;

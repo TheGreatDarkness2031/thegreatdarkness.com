@@ -4,7 +4,8 @@
 //
 //   node recap/build/youtube_day.mjs 2026-12-07
 //
-// Uploads recap/out/OER-DAILY-BRIEFING-<day>.mp4 (title + description from
+// Since 2026-12-09 (owner) only the Short by default; with YT_LONG=yes it
+// also uploads recap/out/OER-DAILY-BRIEFING-<day>.mp4 (title + description from
 // recap/data/<day>.json meta, synthetic voice declared) and, when present,
 // the event map Short (-SHORT.mp4, title + caption from -SHORT.txt; silent,
 // no synthetic voice). Writes the ids into the day file (youtube,
@@ -56,7 +57,8 @@ async function main() {
   const base = "OER-DAILY-BRIEFING-" + day;
   const privacy = process.env.YT_PRIVACY || "public";
   const token = await accessToken();
-  if (!data.youtube) {
+  // Only the Short by default (owner, 2026-12-09); YT_LONG=yes adds the briefing.
+  if (!data.youtube && process.env.YT_LONG === "yes") {
     const v = await upload(token, path.join(OUT, base + ".mp4"), dayBody(data.meta, privacy));
     data.youtube = v.id;
     fs.writeFileSync(dataFile, JSON.stringify(data, null, 1) + "\n");
