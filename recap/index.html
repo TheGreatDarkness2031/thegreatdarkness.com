@@ -126,7 +126,8 @@
       : w.video ? '<video controls preload="none" playsinline' + (w.thumb ? ' poster="' + esc(w.thumb) + '"' : "") + ' src="' + esc(w.video) + '" aria-label="' + esc(w.title) + '"></video>' : "";
     var links = [];
     if (yt) links.push('<a href="https://www.youtube.com/watch?v=' + esc(w.youtube) + '" rel="noopener" target="_blank">[ WATCH ON YOUTUBE ]</a>');
-    if (w.youtubeShort) links.push('<a href="https://www.youtube.com/shorts/' + esc(w.youtubeShort) + '" rel="noopener" target="_blank">[ EVENT MAP SHORT ON YOUTUBE ]</a>');
+    // A scheduled Short stays private until its publish time (youtubeShortAt).
+    if (w.youtubeShort && !(Date.parse(w.youtubeShortAt || "") > Date.now())) links.push('<a href="https://www.youtube.com/shorts/' + esc(w.youtubeShort) + '" rel="noopener" target="_blank">[ EVENT MAP SHORT ON YOUTUBE ]</a>');
     if (!yt && w.video) links.push('<a href="' + esc(w.video) + '">[ DOWNLOAD VIDEO (MP4) ]</a>');
     var board = (w.peaks || []).map(function (p) { return '<div><span style="color:' + esc(p[1] || "#bbbbbb") + '">' + esc(p[0]) + "</span>" + status(p[2]) + "</div>"; }).join("");
     box.innerHTML = '<div class="period">' + esc(day(mid, { weekday: "long", day: "2-digit", month: "short", year: "numeric" }) + " // 00:00 - 23:59 CENTRAL") + "</div>" +

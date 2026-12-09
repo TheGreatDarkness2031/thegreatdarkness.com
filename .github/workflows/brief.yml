@@ -11,7 +11,9 @@
 # weekly recap automatic to youtube"): with repository variable YT_UPLOAD =
 # yes only the day's Short is uploaded (recap/build/youtube_day.mjs, YT_LONG
 # unset) and its id saved in the day file; the long briefing stays on the
-# site (its own copy). YT_LONG=yes uploads the long one too. Mode link-youtube notes ids of a hand upload.
+# site (its own copy). The Short goes public at a random minute 04:00-04:30
+# Central (YouTube scheduled publish, youtube_day.mjs shortPublishAt).
+# YT_LONG=yes uploads the long one too. Mode link-youtube notes ids of a hand upload.
 # A failed upload never stops the briefing (the site copy stays).
 #
 # DAILY SHORT (owner, 2026-12-07): after the briefing, that day's event map

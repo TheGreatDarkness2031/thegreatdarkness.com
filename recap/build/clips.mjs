@@ -164,7 +164,7 @@ const PLAIN = {
   "TEMP DEV": ["TEMPERATURE", "#weather #temperature"], "SEVERE WX": ["SEVERE WEATHER", "#weather #storm"],
   "POWER GRID": ["POWER GRID", "#powergrid #energy"], "EARTHQUAKE": ["EARTHQUAKE", "#earthquake"],
   "WILDFIRE": ["WILDFIRE", "#wildfire"], "VOLCANIC": ["VOLCANO", "#volcano"], "TRANSPORT": ["TRANSPORTATION", "#aviation #travel"],
-  "NETWORK": ["INTERNET", "#internet #outage"], "GPS": ["GPS", "#gps #space"], "AI INCIDENT": ["AI OUTAGE", "#ai #outage"],
+  "NETWORK": ["INTERNET", "#internet #outage"], "GPS": ["GPS", "#gps #space"], "GPS / NAV": ["GPS", "#gps #space"], "AI INCIDENT": ["AI OUTAGE", "#ai #outage"],
   "SPACE WX": ["SPACE WEATHER", "#spaceweather #sun"], "NEAR-EARTH": ["NEAR-EARTH OBJECT", "#asteroid #space"]
 };
 const plainTitle = (t) => {
@@ -172,6 +172,34 @@ const plainTitle = (t) => {
   const p = PLAIN[parts[0]];
   return { title: (p ? p[0] : parts[0]) + " // " + (parts[1] || ""), tags: p ? p[1] : "#weather" };
 };
+// The event map Short's hashtags: #arg #unfiction #map, the focused contact's
+// monitor tags (PLAIN), then its state when the card names one (severe
+// weather #KYwx, others #Alaska, as the social bot tags them). label = the
+// dot's aria-label ("EARTHQUAKE: 1 contact, ELEVATED"); card = its card text.
+const STATE_NAMES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas",
+  KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi",
+  MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island",
+  SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington",
+  WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico" };
+const LOCATED = { "SEVERE WX": 1, "EARTHQUAKE": 1, "WILDFIRE": 1, "VOLCANIC": 1 };
+export function focusTags(label, card) {
+  const mon = String(label || "").split(":")[0].trim().toUpperCase();
+  const p = PLAIN[mon];
+  const tags = ["#arg", "#unfiction", "#map"].concat((p ? p[1] : "#earthquake #weather").split(" "));
+  if (p && LOCATED[mon]) {
+    const text = String(card || "").toUpperCase();
+    let code = "", best = Infinity;
+    for (const c in STATE_NAMES) {
+      const at = [text.search(new RegExp("\\b" + STATE_NAMES[c].toUpperCase() + "\\b")), text.search(new RegExp(", " + c + "\\b"))].filter((i) => i >= 0);
+      const i = at.length ? Math.min.apply(null, at) : -1;
+      if (i >= 0 && i < best) { best = i; code = c; }
+    }
+    if (code) tags.push("#" + (mon === "SEVERE WX" ? code + "wx" : STATE_NAMES[code].replace(/ /g, "")));
+  }
+  return Array.from(new Set(tags)).join(" ");
+}
 const LEVEL_RANK = { CRITICAL: 4, ELEVATED: 3, WATCH: 2, NOMINAL: 1 };
 async function radarContacts(page) {
   const n = await page.locator(".radar-contact").count();
@@ -395,7 +423,7 @@ const SCENES = {
         // Map position (a zoom step redraws every dot, so no marker survives).
         const c = b.querySelectorAll("circle")[1];
         window.__clipAt = { cx: c.getAttribute("cx"), cy: c.getAttribute("cy") };
-        return true;
+        return lab(b) || true;
       });
       await hold(1.6);
       const where = () => page.evaluate(() => {
@@ -430,8 +458,11 @@ const SCENES = {
         }
       }
       await hold(3.4);
+      // Hashtags follow the contact the clip zooms into (owner, 2026-12-09).
+      const card = target ? await page.evaluate(() => { const d = document.getElementById("detail"); return d ? d.innerText : ""; }) : "";
+      const tags = focusTags(typeof target === "string" ? target : "", card);
       if (wk) return { hook, sub, caption: "the worst of a week's real events, one monitoring office, " + (wk.text + " to " + y.text).toLowerCase() + ". #arg #unfiction #map #earthquake #weather" };
-      return { hook, sub, caption: "every real event one monitoring office logged across the US on " + y.text.toLowerCase() + ". quakes, storms, the power grid. #arg #unfiction #map #earthquake #weather" };
+      return { hook, sub, caption: "every real event one monitoring office logged across the US on " + y.text.toLowerCase() + ". quakes, storms, the power grid. " + tags };
     }
   },
 

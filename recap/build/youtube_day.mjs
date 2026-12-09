@@ -38,14 +38,30 @@ export function dayBody(meta, privacy) {
   };
 }
 
-export function shortBody(st, privacy) {
+// PUBLISH TIME (owner, 2026-12-09: "randomly between 0400 and 0430ish"):
+// the Short is uploaded as soon as it is built (~01:15 Central) and YouTube
+// makes it public at a random minute 04:00-04:30 Central the morning after
+// the day it shows, so the build time never matters. A run that finishes
+// with less than 15 minutes to go publishes at once (null). rnd: 0..1.
+export function shortPublishAt(day, now, rnd) {
+  const next = new Date(Date.parse(day + "T12:00:00Z") + 86400000);
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hour12: false }).format(next));
+  const four = next.getTime() + (4 - h) * 3600000;   // 04:00 Central that morning
+  const at = new Date(four + Math.floor(rnd * 30 * 60) * 1000);
+  return at.getTime() - now.getTime() >= 15 * 60000 ? at.toISOString().replace(/\.\d{3}Z$/, "Z") : null;
+}
+
+export function shortBody(st, privacy, publishAt) {
+  const status = { privacyStatus: privacy || "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: false, embeddable: true, license: "youtube" };
+  // YouTube's scheduled publish: private until publishAt, then public.
+  if (publishAt && status.privacyStatus === "public") { status.privacyStatus = "private"; status.publishAt = publishAt; }
   return {
     snippet: {
       title: st.title,
       description: st.caption + "\n\nhttps://thegreatdarkness.com/map/\n\nIndependent creative project. Not an official alert service.",
       categoryId: "28", defaultLanguage: "en"
     },
-    status: { privacyStatus: privacy || "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: false, embeddable: true, license: "youtube" }
+    status
   };
 }
 
@@ -70,10 +86,12 @@ async function main() {
   if (!data.youtubeShort && fs.existsSync(smp4) && fs.existsSync(stxt)) {
     const st = shortText(fs.readFileSync(stxt, "utf8"));
     if (st.title) {
-      const v = await upload(token, smp4, shortBody(st, privacy));
+      const at = shortPublishAt(day, new Date(), Math.random());
+      const v = await upload(token, smp4, shortBody(st, privacy, at));
       data.youtubeShort = v.id;
+      if (at && privacy === "public") data.youtubeShortAt = at; else delete data.youtubeShortAt;
       fs.writeFileSync(dataFile, JSON.stringify(data, null, 1) + "\n");
-      console.log("short uploaded: https://youtu.be/" + v.id + " (" + (v.status && v.status.privacyStatus) + ")");
+      console.log("short uploaded: https://youtu.be/" + v.id + " (" + (data.youtubeShortAt ? "goes public " + data.youtubeShortAt : v.status && v.status.privacyStatus) + ")");
     }
   }
 }

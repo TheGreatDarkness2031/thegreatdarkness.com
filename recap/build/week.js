@@ -132,7 +132,7 @@ async function readExport() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, week + ".json"), JSON.stringify(Object.assign({ summary, narration, meta }, short ? { short } : {},
     // YouTube ids stay with the week through a re-render.
-    saved.youtube ? { youtube: saved.youtube } : {}, saved.youtubeShort ? { youtubeShort: saved.youtubeShort } : {}), null, 1) + "\n");
+    saved.youtube ? { youtube: saved.youtube } : {}, saved.youtubeShort ? { youtubeShort: saved.youtubeShort } : {}, saved.youtubeShortAt ? { youtubeShortAt: saved.youtubeShortAt } : {}), null, 1) + "\n");
   fs.writeFileSync(path.join(outDir, week + ".txt"), narration.text + "\n");
 
   console.log(week + ": " + narration.words + " words, about " + Math.round(narration.estSeconds / 6) / 10 + " min");
