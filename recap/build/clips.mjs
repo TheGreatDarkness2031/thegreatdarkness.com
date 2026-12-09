@@ -89,9 +89,10 @@ export function soundTrack(seconds, events) {
     else if (ev.kind === "clock") add(ev.at, 0.02, (t) => 0.12 * rnd() * Math.exp(-t * 400));
     else add(ev.at, D, ping);
   }
-  // fade out (and a 50 ms start so the first frame has no click; no fade from
-  // silence or black since 2026-12-02: the first second is the hook)
-  for (let i = 0; i < n; i++) a[i] *= Math.min(1, i / (RATE * 0.05), (n - i) / (RATE * 0.6));
+  // 50 ms in and out only, so neither end clicks. No fade from silence or
+  // black since 2026-12-02 (the first second is the hook), no fade out since
+  // 2026-12-09 (owner): black reads as "over" and breaks the loop back to the hook.
+  for (let i = 0; i < n; i++) a[i] *= Math.min(1, i / (RATE * 0.05), (n - i) / (RATE * 0.05));
   const buf = Buffer.alloc(44 + n * 2);
   buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVE", 8); buf.write("fmt ", 12);
   buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(RATE, 24);
@@ -805,7 +806,7 @@ async function record(browser, scene, opts, mp4) {
   const wav = path.join(tmp, "sound.wav");
   fs.writeFileSync(wav, soundTrack(seconds, events));
   run(ffmpegPath(), ["-y", "-framerate", String(FPS), "-i", path.join(tmp, "f%05d.jpg"), "-i", wav,
-    "-vf", "scale=" + VIDEO.width + ":" + VIDEO.height + ":force_original_aspect_ratio=decrease:flags=lanczos,pad=" + VIDEO.width + ":" + VIDEO.height + ":(ow-iw)/2:(oh-ih)/2:black,fps=" + FPS + ",fade=t=out:st=" + Math.max(0, seconds - 0.45).toFixed(2) + ":d=0.45,format=yuv420p",
+    "-vf", "scale=" + VIDEO.width + ":" + VIDEO.height + ":force_original_aspect_ratio=decrease:flags=lanczos,pad=" + VIDEO.width + ":" + VIDEO.height + ":(ow-iw)/2:(oh-ih)/2:black,fps=" + FPS + ",format=yuv420p",   // no fade out (owner, 2026-12-09)
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-c:a", "aac", "-b:a", "128k", "-t", seconds.toFixed(3), "-movflags", "+faststart", mp4]);
   fs.rmSync(tmp, { recursive: true, force: true });
   return Object.assign({ scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: n }, info);
