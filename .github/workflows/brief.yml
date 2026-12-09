@@ -34,6 +34,13 @@ on:
     # ("Wait for 01:00 Central"), and every later run finds the day already
     # filed and stops in seconds.
     - cron: "7 * * * *"
+  # START SIGNAL (owner, 2026-12-09): GitHub dropped almost every hourly
+  # timed run (one in 23 hours on 2026-12-08/09), so Apps Script's
+  # scheduler (ChannelFeeds.js runBriefingKick) sends "daily-brief" every
+  # hour at :07 Central. It runs exactly like a timed run; the cron above
+  # stays as a backup.
+  repository_dispatch:
+    types: [daily-brief]
   workflow_dispatch:
     inputs:
       mode:
@@ -108,11 +115,11 @@ jobs:
           gh workflow run pages.yml
 
       - name: Wait for 01:00 Central
-        if: github.event_name == 'schedule'
+        if: github.event_name != 'workflow_dispatch'
         run: |
           H=$(TZ=America/Chicago date +%H)
           if [ "$H" = "00" ]; then
-            echo "Before 01:00 Central; a later scheduled run files the day."
+            echo "Before 01:00 Central; a later run files the day."
             echo "ALREADY=1" >> "$GITHUB_ENV"
           fi
 

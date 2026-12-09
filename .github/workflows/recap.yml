@@ -21,6 +21,13 @@ name: Weekly summary
 on:
   schedule:
     - cron: "20 9 * * 1"     # Monday 09:20 UTC = 03:20 / 04:20 Central
+  # START SIGNAL (owner, 2026-12-09): GitHub drops timed runs, so Apps
+  # Script's scheduler (ChannelFeeds.js runBriefingKick) also sends
+  # "weekly-summary" every hour on Mondays from 04:07 Central. Runs like the
+  # timed run (last finished week); once filed, later signals stop at
+  # "Stop if this week is already filed". The cron stays as a backup.
+  repository_dispatch:
+    types: [weekly-summary]
   workflow_dispatch:
     inputs:
       mode:
