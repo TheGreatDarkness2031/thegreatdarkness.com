@@ -133,9 +133,9 @@
 
   var list = [
     // ---- looking and moving ----
-    { id: "look", name: "Look around", verbs: ["look", "look around", "survey", "where am i"], minutes: 5, act: "rest", fixedTime: true,
+    { id: "look", name: "Look around", verbs: ["look", "look around", "survey", "where am i"], minutes: 0, act: "rest", fixedTime: true,
       run: function (g, c) { return lookText(g, c); } },
-    { id: "explore", name: "Explore nearby", verbs: ["explore", "scout", "search the area", "wander"], minutes: 30, act: "walk", gather: true,
+    { id: "explore", name: "Explore nearby", verbs: ["explore", "scout", "search the area", "wander"], minutes: 20, act: "walk", gather: true,
       need: function (g, c) {
         var unknown = c.sc.links.filter(function (l) { return (l[0] === g.zone && g.known.indexOf(l[1]) < 0) || (l[1] === g.zone && g.known.indexOf(l[0]) < 0); });
         return unknown.length ? null : "You have found every place you can reach from here.";

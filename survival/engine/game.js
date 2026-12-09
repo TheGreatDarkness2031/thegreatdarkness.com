@@ -445,8 +445,9 @@
       var mins = typeof def.minutes === "function" ? def.minutes(g, c, arg) : def.minutes;
       if (def.gather && c.w.dark && !fireBurning(g)) mins *= 1.5;
       if (!def.fixedTime) mins *= c.e.timeMult;
-      mins = Math.max(1, Math.round(mins));
-      advance(g, scenario, mins, def.act || "work", { inShelter: !!def.inShelter });
+      // 0 = no time passes (Look around, owner 2026-12-08); otherwise at least a minute.
+      mins = def.minutes === 0 ? 0 : Math.max(1, Math.round(mins));
+      if (mins > 0) advance(g, scenario, mins, def.act || "work", { inShelter: !!def.inShelter });
       if (g.over) text = null;
       else text = def.run(g, ctx(g, scenario, world), arg, r);
     }

@@ -229,7 +229,7 @@
   }
 
   function fmtShort(m) { return m >= 60 ? Math.floor(m / 60) + "h" + (m % 60 ? ("0" + m % 60).slice(-2) : "") : m + "m"; }
-  function fmtMin(m) { return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + (m % 60) + " MIN" : "") : m + " MIN"; }
+  function fmtMin(m) { if (!m) return "NO TIME"; return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + (m % 60) + " MIN" : "") : m + " MIN"; }
 
   function endScreen() {
     show("endScreen");

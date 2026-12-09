@@ -451,7 +451,7 @@
     if (stop && !g.over) text += " " + stop;
     return { ok: done > 0, text: text, minutes: g.min - before, journal: journal, over: g.over, count: done };
   }
-  function fmt(m) { return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min"; }
+  function fmt(m) { if (!m) return "no time"; return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min"; }
 
   // Top line: daylight left (or dark left).
   function lightLine(g, sc) {
