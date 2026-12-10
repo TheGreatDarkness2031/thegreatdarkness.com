@@ -6,8 +6,9 @@
 # early: one short 9:16 clip per posting day, Monday through Sunday, made
 # from the facility week that just ended by recap/build/clips.mjs --recap
 # (plan in clips.mjs since 2026-12-07: the week's worst contact, game,
-# resource page, watch log day, personnel file, NEXUS / photo wall, live
-# radar; the day's map is the morning DAILY SHORT in brief.yml), filed as the GitHub Release
+# resource page, watch log day, personnel file, NEXUS / photo wall, and on
+# Sunday a NEXUS terminal clip (uptime / sealed; replaced live radar
+# 2026-12-09, owner); the day's map is the morning DAILY SHORT in brief.yml), filed as the GitHub Release
 # social-<first>_<sunday> with POSTING.txt (day + caption).
 # Apps Script (SocialClips.js) copies the release into Google Drive
 # (TGD_Social/<first>_<last>) and emails the posting list; the owner

@@ -814,6 +814,13 @@ async function record(browser, scene, opts, mp4) {
 
 // The DAILY SHORT's post text: the same title shape as the best clip so far
 // ("210 REAL EVENTS. ONE DAY. // OER EVENT MAP, 01 DEC 2026 #Shorts", 515 views).
+// The weekly set's Sunday terminal clip: uptime and sealed by turns, but not
+// the one the rotating slot already shows that week.
+export function terminalPick(rot, weekNo) {
+  if (rot === "uptime") return "sealed";
+  if (rot === "sealed") return "uptime";
+  return ["uptime", "sealed"][weekNo % 2];
+}
 export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00";
 export function dailyShortText(r, day) {
   const text = facilityDay(new Date(day + "T18:00:00Z")).text;
@@ -926,11 +933,14 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // Personnel files continue after the hand-scheduled set (files 0 and 1,
       // 13 and 20 Dec 2026): file 2 in the week of 21 Dec, then one a week.
       const fileNo = 2 + Math.max(0, Math.round((mon - Date.parse("2026-12-21T12:00:00Z")) / (7 * 86400000)));
+      // Sunday: a NEXUS terminal clip, never the one the rotating slot has
+      // that week (owner, 2026-12-09: radar clips did worst; it replaces radar).
+      const rot = ["personnel", "sealed", "uptime"][weekNo % 3];
       const plan = [
         ["map", { week: prev[6], zoom: true }], ["game", { n: weekNo }], ["page", { n: weekNo }],
         ["log", { n: weekNo }], ["file", { n: fileNo }],
-        [["personnel", "sealed", "uptime"][weekNo % 3], { offset: (weekNo % 6) * 700 }],
-        ["radar", { n: 1 }]
+        [rot, { offset: (weekNo % 6) * 700 }],
+        [terminalPick(rot, weekNo)]
       ];
       const from = args[3] ? Date.parse(args[3] + "T12:00:00Z") : mon;
       const days = [];
