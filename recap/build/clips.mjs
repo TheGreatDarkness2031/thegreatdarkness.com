@@ -289,6 +289,102 @@ export const RESOURCES = [
   { url: "/sources/", hook: "EVERY DOT IS REAL.<br>THE SOURCES.", sub: "OER // SOURCE REGISTER", start: "LIVE DATA", caption: "where every event on the oer radar comes from. usgs, noaa, nws, eia and more. #arg #unfiction #weather #earthquake #data" }
 ];
 
+// ------------------------------------------------- the weekly Saturday / Sunday pools
+// Owner, 2026-12-09: "there are a lot of things we can pick ... before we
+// settle on repeats". The weekly set's Saturday and Sunday clips come from
+// these two fixed lists, one item a week in order, starting with the set
+// built for Monday 21 Dec 2026 (item 0 = Sat 26 / Sun 27 Dec). A week always
+// makes the same clip and no item is used twice. Past the end of a list the
+// slot falls back to a personnel file and the run prints a warning: add items.
+// Kinds: page (a site page, read slowly), doc (a register drawing stepping
+// through its revisions, or one form; pictures in recap/docshots/, made by
+// the private repo's webtools/clipshots.mjs), term (NEXUS terminal commands).
+// stop: text the page read never scrolls down to.
+export const POOL_START = "2026-12-21";
+const HRP = "thegreatdarkness.com/hr/", WIKI = "thegreatdarkness.com/wiki/", REG = "thegreatdarkness.com/maintenance/", SUP = "thegreatdarkness.com/support/", TERM = "thegreatdarkness.com/terminal/", MON = "thegreatdarkness.com/monitor/";
+const OFFICE = "#arg #unfiction #internetmystery #officelife", ENGT = "#arg #unfiction #engineering #datacenter #retrocomputing";
+const form = (id, doc, hook, what) => ({ id, kind: "doc", doc, hook, sub: "OER // PERSONNEL // FORM " + doc, caption: what + " " + HRP + " " + OFFICE });
+const wiki = (id, a, hook, what, stop) => ({ id, kind: "page", url: "/wiki/?a=" + a, start: "h2", hook, sub: "OER // OPERATIONS WIKI", stop: stop || "NOTE:", caption: what + " " + WIKI + " #arg #unfiction #internetmystery #lostmedia" });
+const drawing = (id, doc, hook, what) => ({ id, kind: "doc", doc, hook, sub: "OER // DRAWING // " + doc, caption: what + " " + REG + " " + ENGT });
+const ticket = (id, t, hook, what) => ({ id, kind: "page", url: "/support/?t=" + t, start: "=== TROUBLE TICKET", hook, sub: "OER // IT SUPPORT // " + t, caption: what + " " + SUP + " #arg #unfiction #techsupport #officelife" });
+// at: the posted notice (its heading) the read starts on.
+const board = (id, y, at, hook, what) => ({ id, kind: "page", url: "/hr/?view=board&year=" + y, start: at, hook, sub: "OER // BULLETIN BOARD // " + y, caption: what + " " + HRP + " " + OFFICE });
+const office = (id, view, hook, sub, what, then) => Object.assign({ id, kind: "page", url: "/hr/?view=" + view, hook, sub: "OER // " + sub, caption: what + " " + HRP + " " + OFFICE }, then ? { then } : {});
+const monitor = (id, m, hook, name, what, tags) => ({ id, kind: "page", url: "/monitor/" + m + "/", hook, sub: "OER // MONITOR // " + name, caption: what + " " + MON + m + "/ #arg #unfiction " + tags });
+const term = (id, cmds, hook, sub, what) => ({ id, kind: "term", cmds, hook, sub, caption: what + " " + TERM + " #arg #unfiction #retrocomputing #terminal" });
+
+export const SAT_POOL = [
+  form("form-hr95", "HR-95", "THERE IS A FORM<br>FOR BIRTHDAY CAKE.", "form hr-95, birthday cake allocation sign-up. every slice accounted for."),
+  wiki("wiki-holidays", "holiday-staffing", "THE WATCH FLOOR<br>NEVER CLOSES.", "holidays and weather days, from the oer operations wiki."),
+  drawing("drw-flr002", "FLR-002", "THE WATCH FLOOR.<br>1998 TO 2022.", "the watch floor layout, every revision. crt monitors to an led wall."),
+  form("form-hr97", "HR-97", "THERE IS A FORM<br>FOR THE COFFEE POT.", "form hr-97, coffee pot incident report. the burner was replaced twice."),
+  wiki("wiki-generator", "generator-test", "ONCE A MONTH.<br>NEVER AT TURNOVER.", "the monthly generator test, from the oer operations wiki."),
+  ticket("tkt-usb", "TT-2009-0008", "THE USB STICK<br>DOES NOTHING.", "a 2009 trouble ticket from the oer watch floor. closed, no fault."),
+  form("form-hr94", "HR-94", "THERE IS A FORM<br>FOR REPLY-ALL.", "form hr-94, reply-all incident report."),
+  drawing("drw-rck02", "RCK-02", "200 GB IN 1997.<br>120 PB IN 2025.", "storage and tape, row b, every revision since 1997."),
+  form("form-hr96", "HR-96", "A FORM TO ASK<br>FOR A FORM.", "form hr-96, request for authorization to request a form."),
+  wiki("wiki-clocks", "clock-change-nights", "02:00 BECOMES 03:00.<br>THE NIGHT WATCH.", "clock-change nights, from the oer operations wiki."),
+  drawing("drw-flr001", "FLR-001", "THE MACHINE ROOM.<br>1996 TO 2024.", "the machine room floor plan, every revision since 1996."),
+  ticket("tkt-chair", "TT-2004-0030", "THE CHAIR WON'T<br>STAY UP.", "a 2004 trouble ticket from the oer watch floor. referred to facilities."),
+  form("form-hr91", "HR-91", "THERE IS A FORM<br>FOR THE STAPLER.", "form hr-91, office supply reassignment request (stapler)."),
+  wiki("wiki-tapevault", "tape-vault", "EVERY TAPE<br>SINCE 1996.", "the tape vault, from the oer operations wiki."),
+  drawing("drw-net001", "NET-001", "10 MB/S IN 1996.<br>800 GB IN 2025.", "the local network, every revision since 1996."),
+  ticket("tkt-dst", "TT-2007-0028", "TWO PCS MISSED<br>DAYLIGHT TIME.", "a 2007 trouble ticket: the year the clocks changed early."),
+  form("form-hr92", "HR-92", "THERE IS A FORM<br>FOR THE FRIDGE.", "form hr-92, shared refrigerator clean-out notice. every other friday, 18:30."),
+  wiki("wiki-fire", "fire-suppression", "FIRST THE BELL.<br>THEN THE HORN.", "fire alarm and clean-agent suppression, from the oer operations wiki."),
+  drawing("drw-siteb", "SITE-B-001", "THE OTHER<br>WATCH FLOOR.", "the alternate operations site, every revision since 1997."),
+  ticket("tkt-first", "TT-2002-0001", "TICKET NUMBER ONE.<br>2002.", "the first trouble ticket at oer."),
+  form("form-hr93", "HR-93", "THERE IS A FORM<br>FOR THE THERMOSTAT.", "form hr-93, thermostat adjustment request."),
+  wiki("wiki-cooling", "cooling-alarm", "27 C IS NORMAL.<br>32 C IS NOT.", "the machine room temperature alarm runbook, from the oer operations wiki."),
+  drawing("drw-node", "NODE-001", "EIGHT NODES.<br>ONE LAYOUT.", "the regional node standard layout, n1 to n8, every revision since 1996."),
+  ticket("tkt-ransom", "TT-2017-0080", "\"ARE WE<br>EXPOSED?\"", "a 2017 trouble ticket from the oer watch floor."),
+  form("form-hr98", "HR-98", "THERE IS A FORM<br>FOR PARKING.", "form hr-98, parking space dispute resolution."),
+  wiki("wiki-logentries", "watch-log-entries", "SOMEBODY WILL READ<br>YOUR ENTRY.", "writing watch log entries, from the oer operations wiki."),
+  drawing("drw-pwr005", "PWR-005", "TWO GENERATORS.<br>ONE MONTHLY TEST.", "the generator plant, every revision since 2005."),
+  form("form-hr99", "HR-99", "THERE IS A FORM<br>FOR YOUR LUNCH.", "form hr-99, unclaimed lunch container notice.")
+];
+
+export const SUN_POOL = [
+  board("board-1998", 1998, "OPERATIONS BEGIN", "THE BULLETIN BOARD.<br>1998.", "notices from the oer break room wall, the year the watch floor opened."),
+  board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."),
+  board("board-2001", 2001, "BADGE PHOTOGRAPHS", "BADGE PHOTOS.<br>FRIDAY 26 OCTOBER.", "the 2001 bulletin board at oer. new badges for everyone."),
+  Object.assign(ticket("tkt-ttya01", "TT-2013-0098", "NO PORT. NO OWNER.<br>IT STILL ANSWERS.", "a 2013 trouble ticket from oer engineering. closed, referred."), { stop: "WORK LOG" }),
+  office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }),
+  Object.assign(drawing("drw-rck01", "RCK-01", "ROW A.<br>RETAINED, POWERED.", "rack elevations, row a, every revision since 1997."), { whole: true }),
+  board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."),
+  { id: "wiki-deleted", kind: "page", url: "/wiki/?a=row-a-retained-racks", start: "h2", hook: "THIS PAGE HAS<br>BEEN DELETED.", sub: "OER // OPERATIONS WIKI", caption: "a page from the oer operations wiki. " + WIKI + " #arg #unfiction #internetmystery #lostmedia" },
+  term("term-who", [["who", 4.4], ["date", 3.8]], "GUEST ACCESS.<br>WHO ELSE IS ON?", "NEXUS // GUEST ACCESS OPEN", "the nexus server still answers. guest access still works."),
+  board("board-2011", 2011, "THERMOSTAT", "SWEATERS ARE IN<br>THE SUPPLY ROOM.", "the 2011 bulletin board at oer. the thermostat is set for the equipment."),
+  office("org-chart", "org", "WHO REPORTS<br>TO WHOM.", "ORG CHART", "the oer org chart."),
+  term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."),
+  board("board-2016", 2016, "REPLY-ALL", "PLEASE CHECK THE<br>RECIPIENT LIST.", "the 2016 bulletin board at oer. reply-all happened."),
+  office("contractors", "contractors", "THE CONTRACTORS.<br>WHO ELSE COMES IN.", "CONTRACTORS", "the contractors who keep the oer facility running."),
+  monitor("mon-quake", "quake", "EVERY EARTHQUAKE.<br>LOGGED LIVE.", "EARTHQUAKE", "the oer earthquake monitor. real data, live.", "#earthquake #data"),
+  board("board-2023", 2023, "BREAK ROOM", "THE MUSTARD DID NOT<br>MAKE THE MOVE.", "the 2023 bulletin board at oer. a new break room refrigerator."),
+  office("handbook", "handbook", "THE STAFF<br>HANDBOOK.", "HANDBOOK", "the oer staff handbook."),
+  monitor("mon-spacewx", "spacewx", "THE SUN,<br>WATCHED.", "SPACE WEATHER", "the oer space weather monitor. real data, live.", "#spaceweather #sun"),
+  board("board-2002", 2002, "REPORT COVER SHEETS", "THE REVISED<br>COVER SHEET.", "the 2002 bulletin board at oer. report cover sheets, rev. 3."),
+  { id: "schedule", kind: "page", url: "/schedule/", hook: "THE WATCH SCHEDULE.<br>RED AND BLUE.", sub: "OER // WATCH SCHEDULE", caption: "two crews, day and night, every day of the year. thegreatdarkness.com/schedule/ #arg #unfiction #internetmystery #shiftwork" },
+  monitor("mon-volcano", "volcano", "EVERY VOLCANO<br>ON WATCH.", "VOLCANIC", "the oer volcano monitor. real data, live.", "#volcano #data"),
+  board("board-2004", 2004, "NORTH LOT RESEALING", "NORTH LOT CLOSED.<br>24-25 JULY.", "the 2004 bulletin board at oer."),
+  monitor("mon-neo", "neo", "ROCKS PASSING<br>EARTH. LOGGED.", "NEAR-EARTH", "the oer near-earth object monitor. real data, live.", "#asteroid #space"),
+  { id: "floor", kind: "page", url: "/floor/", hook: "THE WATCH WALL.<br>LIVE.", sub: "OER // WATCH FLOOR", caption: "the oer watch wall: every monitor, live. thegreatdarkness.com/floor/ #arg #unfiction #data #weather" },
+  monitor("mon-gps", "gps", "GPS,<br>WATCHED.", "GPS / NAV", "the oer gps monitor. real data, live.", "#gps #space"),
+  monitor("mon-wildfire", "wildfire", "EVERY WILDFIRE.<br>LOGGED LIVE.", "WILDFIRE", "the oer wildfire monitor. real data, live.", "#wildfire #data")
+];
+
+// Which pool item a weekly set (its Monday, ms) uses; past the end a
+// personnel file number (fileBase + week) and a warning.
+export function poolWeek(mon) {
+  return Math.round((mon - Date.parse(POOL_START + "T12:00:00Z")) / (7 * 86400000));
+}
+export function poolPick(pool, mon, fileBase) {
+  const w = poolWeek(mon);
+  if (w >= 0 && w < pool.length) return ["pool", { item: pool[w], tag: pool[w].id.toUpperCase() }];
+  console.log("::warning::clip pool used up (week " + w + "): a personnel file instead. Add items to SAT_POOL / SUN_POOL.");
+  return ["file", { n: fileBase + Math.max(0, w) }];
+}
+
 // ---------------------------------------------------------------- scenes
 // run(page, { hold, mark, opts }) -> { hook, sub, caption } for POSTING.txt.
 // hold(seconds[, onFrame]) takes frames; mark(kind) notes a sound now.
@@ -681,16 +777,27 @@ const SCENES = {
   // Resources (2026-12-07, owner: "resources"): one page, a slow read down it.
   page: {
     async run(page, { hold, mark, opts }) {
-      const R = RESOURCES[(opts.n || 0) % RESOURCES.length];
-      await page.goto(SITE + R.url, { waitUntil: "domcontentloaded" });
-      await page.waitForLoadState("networkidle").catch(() => {});
-      await sleep(2000);
-      await caption(page, R.hook, R.sub);
-      if (R.start) await page.evaluate((sel) => { const e = Array.from(document.querySelectorAll("body *")).find((x) => !x.children.length && x.textContent.trim() === sel); if (e) { e.scrollIntoView({ block: "start" }); window.scrollBy(0, -200); } }, R.start);
-      await sleep(500);
-      await hold(1.6);
-      await hold(8.0, async (k) => { await page.evaluate(() => window.scrollBy(0, 1.6)); if (k % 30 === 0) mark("tick"); });
-      return { hook: R.hook, sub: R.sub, caption: R.caption };
+      return readPage(page, hold, mark, RESOURCES[(opts.n || 0) % RESOURCES.length]);
+    }
+  },
+
+  // One item of the weekly Saturday / Sunday pools (SAT_POOL / SUN_POOL).
+  pool: {
+    async run(page, { hold, mark, opts }) {
+      const it = opts.item;
+      if (it.kind === "page") return readPage(page, hold, mark, it);
+      if (it.kind === "doc") return docClip(page, hold, mark, it);
+      if (it.kind === "term") {
+        await terminalReady(page, it.hook, it.sub);
+        // The whole screen below the caption, so no answer scrolls under it.
+        await page.addStyleTag({ content: ".oer-term-screen{height:400px!important}" });
+        await page.evaluate(() => { const s = document.querySelector(".oer-term-screen"); if (s) window.scrollBy(0, s.getBoundingClientRect().top - 222); });
+        const type = typist(page, hold, mark);
+        await hold(0.1);
+        for (const [cmd, pause] of it.cmds) await type(cmd, pause);
+        return { hook: it.hook, sub: it.sub, caption: it.caption };
+      }
+      throw new Error("pool item " + it.id + ": unknown kind " + it.kind);
     }
   },
 
@@ -722,6 +829,111 @@ const SCENES = {
     }
   }
 };
+
+
+// A site page read slowly: R = { url, hook, sub, caption, start?, stop?, then? }.
+// start: "h2" or a leaf's exact text (or its start) to bring under the caption;
+// stop: text the read never scrolls down to; then: { url, at } a second page
+// part-way through (same caption).
+async function readPage(page, hold, mark, R) {
+  const open = async (url) => {
+    await page.goto(SITE + url, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await sleep(2000);
+  };
+  const place = async () => {
+    if (R.start) await page.evaluate((sel) => {
+      const e = sel === "h2" ? document.querySelector("main h2, #pane h2, h2") : Array.from(document.querySelectorAll("body *")).find((x) => !x.children.length && x.textContent.trim().indexOf(sel) === 0);
+      if (e) { e.scrollIntoView({ block: "start" }); window.scrollBy(0, -228); }
+    }, R.start);
+    // The lowest scroll that keeps the stop text below the screen.
+    return page.evaluate((stop) => {
+      if (!stop) return Infinity;
+      const e = Array.from(document.querySelectorAll("body *")).find((x) => x.children.length < 3 && x.textContent.trim().indexOf(stop) === 0);
+      return e ? e.getBoundingClientRect().top + scrollY - innerHeight - 10 : Infinity;
+    }, R.stop || "");
+  };
+  await open(R.url);
+  await caption(page, R.hook, R.sub);
+  let limit = await place();
+  await sleep(500);
+  await hold(1.6);
+  const total = Math.round(8.0 * FPS), switchAt = R.then ? Math.round((R.then.at - 1.6) * FPS) : -1;
+  await hold(8.0, async (k) => {
+    if (k === switchAt) {
+      await open(R.then.url);
+      await caption(page, R.hook, R.sub);
+      limit = await place();
+      mark("open");
+    }
+    await page.evaluate((lim) => { if (scrollY + 1.6 <= lim) window.scrollBy(0, 1.6); }, limit);
+    if (k % 30 === 0) mark("tick");
+  });
+  return { hook: R.hook, sub: R.sub, caption: R.caption };
+}
+
+// A register drawing stepping through its revisions, or one form, from the
+// pictures in recap/docshots/ (made by the private repo's webtools/clipshots.mjs).
+async function docClip(page, hold, mark, it) {
+  const isForm = /^HR-/.test(it.doc);
+  const reg = JSON.parse(fs.readFileSync(path.join(RECAP, "..", "maintenance", "register.json"), "utf8"));
+  const revs = isForm ? [["", "", "", it.doc]] : (reg.documents.find((d) => d.no === it.doc) || { revs: [] }).revs;
+  if (!revs.length) throw new Error("doc " + it.doc + ": not in the register");
+  const pic = (name) => {
+    const f = path.join(RECAP, "docshots", name + ".jpg");
+    if (!fs.existsSync(f)) throw new Error("doc " + it.doc + ": no picture " + f + " (run webtools/clipshots.mjs in the private repo)");
+    return "data:image/jpeg;base64," + fs.readFileSync(f).toString("base64");
+  };
+  const when = (iso) => { const d = new Date(iso + "T12:00:00Z"); return String(d.getUTCDate()).padStart(2, "0") + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(); };
+  await page.setContent('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#000;color:#ddd;font-family:Courier New,monospace">' +
+    (isForm
+      ? '<div id="box" style="position:absolute;left:8px;right:8px;top:222px;height:404px;overflow:hidden;border:2px solid #33ff33;background:#fff"><img id="im" style="display:block;width:410px"></div>'
+      // The drawing area only (left two thirds of the sheet), big enough to
+      // read; whole: the full sheet at phone width (small print stays small).
+      : (it.whole
+        ? '<div style="position:absolute;left:8px;right:8px;top:250px;border:2px solid #33ff33;background:#fff"><img id="im" style="display:block;width:100%"></div>'
+        : '<div style="position:absolute;left:8px;right:8px;top:222px;height:310px;overflow:hidden;border:2px solid #33ff33;background:#fff"><img id="im" style="display:block;width:530px;margin:-28px 0 0 -8px"></div>') +
+        '<div id="lab" style="position:absolute;left:12px;right:12px;top:544px;color:#33ff33;font-size:19px;font-weight:bold;letter-spacing:1px"></div>' +
+        '<div id="txt" style="position:absolute;left:12px;right:12px;top:572px;color:#e8e8e8;font-size:14px;line-height:1.3"></div>') +
+    '</body></html>');
+  await caption(page, it.hook, it.sub);
+  const show = (r) => page.evaluate(async ([src, lab, txt]) => {
+    const im = document.getElementById("im");
+    im.src = src; await im.decode();
+    const l = document.getElementById("lab"); if (l) l.textContent = lab;
+    const t = document.getElementById("txt"); if (t) t.textContent = txt;
+  }, [pic(r[3]), r[0] ? "REV " + r[0] + " // " + when(r[1]) : "", r[2] || ""]);
+  if (isForm) {
+    await show(revs[0]);
+    await page.evaluate(() => { document.getElementById("box").scrollLeft = 40; });
+    await hold(1.8);
+    const steps = Math.round(7.6 * FPS), e = (x) => x * x * (3 - 2 * x);
+    // Down to the last printed line (the lowest non-white row of the picture), no further.
+    const far = await page.evaluate(() => {
+      const b = document.getElementById("box"), im = document.getElementById("im");
+      const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let last = 0;
+      for (let y = c.height - 1; y > 0 && !last; y -= 2) for (let x = 0; x < c.width; x += 3) { const i = (y * c.width + x) * 4; if (d[i] < 200) { last = y; break; } }
+      const bottom = last * (im.clientWidth / c.width) + 24;
+      return Math.max(0, Math.min(b.scrollHeight - b.clientHeight, Math.round(bottom - b.clientHeight)));
+    });
+    await hold(steps / FPS, async (k) => {
+      await page.evaluate((v) => { document.getElementById("box").scrollTop = v; }, far * e((k + 1) / steps));
+      if (k % 30 === 0) mark("tick");
+    });
+    await hold(1.0);
+  } else {
+    const each = Math.max(0.7, Math.min(2.0, 8.4 / revs.length));
+    for (let i = 0; i < revs.length; i++) {
+      await show(revs[i]);
+      mark("tick");
+      await hold(i === revs.length - 1 ? each + 1.8 : each);
+    }
+  }
+  return { hook: it.hook, sub: it.sub, caption: it.caption };
+}
 
 // ---------------------------------------------------------------- capture
 // In the page: every animation paused and moved on by ms; Date.now follows
@@ -812,16 +1024,9 @@ async function record(browser, scene, opts, mp4) {
   return Object.assign({ scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: n }, info);
 }
 
+export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00";
 // The DAILY SHORT's post text: the same title shape as the best clip so far
 // ("210 REAL EVENTS. ONE DAY. // OER EVENT MAP, 01 DEC 2026 #Shorts", 515 views).
-// The weekly set's Sunday terminal clip: uptime and sealed by turns, but not
-// the one the rotating slot already shows that week.
-export function terminalPick(rot, weekNo) {
-  if (rot === "uptime") return "sealed";
-  if (rot === "sealed") return "uptime";
-  return ["uptime", "sealed"][weekNo % 2];
-}
-export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00";
 export function dailyShortText(r, day) {
   const text = facilityDay(new Date(day + "T18:00:00Z")).text;
   const title = (r.hook.replace(/<br>/g, " ").trim() + " // OER EVENT MAP, " + text + " #Shorts").slice(0, 100);
@@ -920,8 +1125,9 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // ... games, logs, resources ... while sprinkling in the topics from the
       // performing vids"; the day's map is now the morning DAILY SHORT):
       //   Mon the week's worst contact (map) | Tue game | Wed resource page
-      //   Thu watch log day | Fri personnel file | Sat NEXUS / photo wall
-      //   Sun the loudest live radar contact
+      //   Thu watch log day | Fri personnel file
+      //   Sat SAT_POOL item | Sun SUN_POOL item (2026-12-09, owner: no repeats;
+      //   replaced the photo wall / sealed / uptime rotation and the radar)
       // Was: week map, radar 1, busiest day's map, evergreen, radar 2,
       // second-busiest day's map, countdown.
       const mon = Date.parse(args[1] + "T12:00:00Z");
@@ -933,20 +1139,27 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // Personnel files continue after the hand-scheduled set (files 0 and 1,
       // 13 and 20 Dec 2026): file 2 in the week of 21 Dec, then one a week.
       const fileNo = 2 + Math.max(0, Math.round((mon - Date.parse("2026-12-21T12:00:00Z")) / (7 * 86400000)));
-      // Sunday: a NEXUS terminal clip, never the one the rotating slot has
-      // that week (owner, 2026-12-09: radar clips did worst; it replaces radar).
-      const rot = ["personnel", "sealed", "uptime"][weekNo % 3];
       const plan = [
         ["map", { week: prev[6], zoom: true }], ["game", { n: weekNo }], ["page", { n: weekNo }],
         ["log", { n: weekNo }], ["file", { n: fileNo }],
-        [rot, { offset: (weekNo % 6) * 700 }],
-        [terminalPick(rot, weekNo)]
+        poolPick(SAT_POOL, mon, 100), poolPick(SUN_POOL, mon, 140)
       ];
       const from = args[3] ? Date.parse(args[3] + "T12:00:00Z") : mon;
       const days = [];
       plan.forEach((w, i) => { const t = mon + i * 86400000; if (t >= from) days.push({ date: new Date(t), scene: w[0], opts: Object.assign({}, w[1] || {}, w[0] === "map" && w[1] && w[1].week ? { tag: "WEEK" } : {}) }); });
       console.log("week " + prev[0] + " to " + prev[6]);
       await week(browser, new Date(mon), null, days, args[2] ? path.resolve(args[2]) : null);
+    } else if (args[0] === "--pool") {
+      // --pool OUTDIR sat:N sun:N ...: single pool items, by hand (checks).
+      const dir = path.resolve(args[1]);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const a of args.slice(2)) {
+        const [which, n] = a.split(":");
+        const item = (which === "sat" ? SAT_POOL : SUN_POOL)[Number(n)];
+        if (!item) { console.log("no item " + a); continue; }
+        const r = await record(browser, "pool", { item }, path.join(dir, String(a).replace(":", "-") + "-" + item.id + ".mp4"));
+        console.log(a + " " + item.id + ": " + r.seconds + " s  // " + r.hook.replace(/<br>/g, " "));
+      }
     } else if (args[0] === "--daily") {
       // --daily DAY OUTDIR: the DAILY SHORT (brief.yml, after the briefing).
       const day = args[1];
