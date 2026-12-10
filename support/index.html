@@ -170,6 +170,16 @@ body { padding: 10px 12px 12px; }
 }
 </style>
 <style>:where(h1.oer-h1){margin:0;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit}</style>
+<script>
+  // Canonical address (indexing, 2026-12-10): a record (?t=) is its own page;
+  // tab views and extra parts (&back=, &bio=) point to the page itself.
+  (function () {
+    var m = location.search.match(/[?&]t=([A-Za-z0-9-]+)/);
+    var l = document.createElement("link"); l.rel = "canonical";
+    l.href = "https://thegreatdarkness.com/support/" + (m ? "?t=" + m[1] : "");
+    document.head.appendChild(l);
+  })();
+</script>
 </head>
 
 <body>

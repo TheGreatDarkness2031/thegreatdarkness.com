@@ -212,7 +212,7 @@
   // Opened while subscribed = MESSAGE TRAFFIC; not subscribed = CHANNELS.
   // ?view=traffic|channels picks one. Install help shows only outside the app.
   var view = null, subscribedNow = false;
-  function showView(v) {
+  function showView(v, clicked) {
     view = v;
     $("trafficPanel").hidden = v !== "traffic";
     $("ctlPanel").hidden = !subscribedNow;
@@ -221,7 +221,8 @@
     Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
       b.className = b.getAttribute("data-view") === v ? "on" : "";
     });
-    try { history.replaceState(null, "", "/alerts/?view=" + v); } catch (e) {}
+    // Only a click rewrites the address: rewriting it on load reads to Google as a redirect.
+    if (clicked) { try { history.replaceState(null, "", "/alerts/?view=" + v); } catch (e) {} }
     if (v === "traffic") renderTraffic();
     if (v === "channels" && askedChannel && $("askedRow")) {
       $("askedRow").style.background = "#0c2a14";
@@ -230,7 +231,7 @@
     }
   }
   Array.prototype.forEach.call(document.querySelectorAll("#views button"), function (b) {
-    b.addEventListener("click", function () { showView(b.getAttribute("data-view")); });
+    b.addEventListener("click", function () { showView(b.getAttribute("data-view"), true); });
   });
   var askedView = (location.search.match(/[?&]view=(traffic|channels)\b/) || [])[1] || null;
   // ?ch=<monitor> (the [ RECEIVE ALERTS ] link on a monitor page): open CHANNELS with it ticked.
