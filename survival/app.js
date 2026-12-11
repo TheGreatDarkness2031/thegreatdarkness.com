@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var S = window.SURVIVAL, G = S.game, SS = S.session, P = S.parser, W = S.world, K = S.clock, R = S.recipes;
-  var SAVE_KEY = "survival.save.v1", BEST_KEY = "survival.best.v1";
+  var SAVE_KEY = "survival.save.v1", BEST_KEY = "survival.best.v1", DAILY_KEY = "survival.daily.v1", D = S.daily;
   var $ = function (id) { return document.getElementById(id); };
   var game = null, sc = null, suggestions = [], places = [], abandonArmed = false, playStartedAt = Date.now(), feedMark = 0;
   var SCEN_KEY = "survival.scenario.v1", ORDER = ["treeline", "highbasin", "wrackline"];
@@ -87,6 +87,73 @@
     try { localStorage.setItem(BEST_KEY, JSON.stringify(runs.slice(0, 20))); } catch (e) { /* ignore */ }
   }
 
+  // ---- the daily challenge (daily.js; board = Scores sheet column survival_daily) ----
+  // One try a day in this browser, counted from the start.
+  function dailyMine() { try { var d = JSON.parse(localStorage.getItem(DAILY_KEY) || "null"); return d && d.day ? d : null; } catch (e) { return null; } }
+  function setDailyMine(d) { try { localStorage.setItem(DAILY_KEY, JSON.stringify(d)); } catch (e) { /* ignore */ } }
+  function scoresApi() { return window.google && google.script && google.script.run ? google.script.run : null; }
+  function boardRows(rows) {
+    return rows.length ? "<tr><th>#</th><th>NAME</th><th>SCORE</th></tr>" + rows.slice(0, 10).map(function (r, i) {
+      return "<tr><td>" + (i + 1) + "</td><td>" + esc(r.name) + "</td><td>" + r.points + "</td></tr>";
+    }).join("") : "<tr><td>NO SCORES YET TODAY.</td></tr>";
+  }
+  function readBoard(day, el) {
+    var run = scoresApi(); if (!run || !D) { el.innerHTML = ""; return; }
+    el.innerHTML = "<tr><td>READING THE BOARD...</td></tr>";
+    run.withSuccessHandler(function (rows) { el.innerHTML = boardRows(D.dayRows(rows, day)); })
+      .withFailureHandler(function () { el.innerHTML = "<tr><td>THE BOARD CAN'T BE READ RIGHT NOW.</td></tr>"; })
+      .getGameBoardScores(D.GAME);
+  }
+  function dailyOpen(g) { return !!(D && g && g.daily && g.over && !g.dailySent && (g.daily === D.dayOf() || g.daily === D.dayOf(new Date(Date.now() - 86400000)))); }
+  function renderDailyPanel() {
+    if (!D || !S.variety) { $("dailyPanel").hidden = true; return; }
+    var p = D.pick(), base = scenarioOf(p.scenario), mine = dailyMine(), done = mine && mine.day === p.day;
+    if (done && mine.points == null && game && game.daily === p.day && game.over) { mine.points = SS.epilogue(game, sc).score; setDailyMine(mine); }
+    $("dailyPanel").hidden = false;
+    $("dailyInfo").textContent = base.name + " // STANDARD // THE SAME GAME FOR EVERYONE TODAY (UTC). ONE TRY.";
+    $("dailyBtn").hidden = !!done;
+    $("dailyNote").textContent = done ? (mine.points != null ? "YOUR TRY TODAY: " + mine.points + "." : "YOUR TRY TODAY IS UNDER WAY.") + " A NEW ONE AT 00:00 UTC." : "";
+    readBoard(p.day, $("dailyBoard"));
+  }
+  function startDaily() {
+    var saved = load();
+    if (saved && !saved.game.over && !abandonArmed) { abandonArmed = true; $("dailyNote").textContent = "TAP AGAIN TO ABANDON YOUR CURRENT GAME"; return; }
+    abandonArmed = false;
+    var p = D.pick();
+    sc = S.variety.forGame(scenarioOf(p.scenario), p.seed, { season: p.season });
+    game = G.newGame(sc, p.seed, p.level);
+    game.vary = 1; game.season = p.season; game.daily = p.day;
+    game.flags.signalsAt = Date.now() - S.frictions.MIN_REAL_GAP_MS + 30 * 60 * 1000;
+    game.flags.signalsMin = 0;
+    setDailyMine({ day: p.day });
+    save();
+    play();
+  }
+  function endDaily(ep) {
+    var box = $("endDaily"); box.hidden = !game.daily;
+    if (!game.daily) return;
+    var mine = dailyMine();
+    if (mine && mine.day === game.daily && mine.points == null) { mine.points = ep.score; setDailyMine(mine); }
+    $("endDailySend").hidden = !!game.dailySent || !scoresApi();
+    $("endDailyMsg").textContent = game.dailySent ? "SENT AS " + game.dailySent + "." : "";
+    readBoard(game.daily, $("endDailyBoard"));
+  }
+  function sendDaily() {
+    var run = scoresApi(), name = $("dailyName").value.trim();
+    if (!run || !game || !game.daily || game.dailySent) return;
+    if (!name) { $("endDailyMsg").textContent = "A NAME FIRST."; $("dailyName").focus(); return; }
+    var ep = SS.epilogue(game, sc);
+    $("dailySendBtn").disabled = true; $("endDailyMsg").textContent = "SENDING...";
+    run.withSuccessHandler(function () {
+      game.dailySent = name.toUpperCase(); save();
+      $("endDailySend").hidden = true; $("endDailyMsg").textContent = "SENT AS " + game.dailySent + ".";
+      readBoard(game.daily, $("endDailyBoard"));
+    }).withFailureHandler(function (err) {
+      $("dailySendBtn").disabled = false;
+      $("endDailyMsg").textContent = /name cannot be used/i.test(String(err && err.message)) ? "THAT NAME CAN'T BE USED." : "THE BOARD DIDN'T TAKE IT. THAT DAY'S BOARD MAY HAVE CLOSED.";
+    }).submitHighScore(D.GAME, D.boardScore(game.daily, ep.score), name);
+  }
+
   // ---- screens ----
   function show(id) {
     ["titleScreen", "playScreen", "endScreen"].forEach(function (s) { $(s).hidden = s !== id; });
@@ -102,7 +169,7 @@
     $("abandonNote").hidden = !live;
     if (live) {
       var s2 = scenarioOf(saved.game.scenario);
-      $("continueInfo").textContent = "  " + s2.name + " // " + (s2.levels[saved.game.level] || s2.levels.standard).name + " // " + K.label(s2, saved.game.min);
+      $("continueInfo").textContent = "  " + (saved.game.daily ? "TODAY'S CHALLENGE // " : "") + s2.name + " // " + (s2.levels[saved.game.level] || s2.levels.standard).name + " // " + K.label(s2, saved.game.min);
     }
     var sbox = $("scenarios");
     sbox.innerHTML = "";
@@ -124,6 +191,7 @@
       b.addEventListener("click", function () { newGame(picked, k, b); });
       box.appendChild(b);
     });
+    renderDailyPanel();
     var runs = bestRuns();
     $("bestPanel").hidden = !runs.length;
     $("bestTable").innerHTML = "<tr><th>SCORE</th><th>RESULT</th><th>SCENARIO</th><th>LEVEL</th><th>HOURS</th></tr>" + runs.slice(0, 10).map(function (r) {
@@ -296,6 +364,7 @@
     $("endWrong").innerHTML = list("WHAT WENT WRONG", ep.wrong);
     $("endAfter").innerHTML = list("AFTERWARDS", ep.after);
     renderEndMarker();
+    endDaily(ep);
     $("endJournal").hidden = true;
   }
 
@@ -379,6 +448,9 @@
   $("awayClose").addEventListener("click", function () { $("awayBox").hidden = true; });
   $("newGameBtn").addEventListener("click", function () { save(); titleScreen(); });
   $("againBtn").addEventListener("click", function () { titleScreen(); });
+  $("dailyBtn").addEventListener("click", startDaily);
+  $("dailySendBtn").addEventListener("click", sendDaily);
+  $("dailyName").addEventListener("keydown", function (e) { if (e.key === "Enter") sendDaily(); });
   $("continueBtn").addEventListener("click", function () { var r = catchUp(); play(r); });
   $("endJournalBtn").addEventListener("click", function () { var el = $("endJournal"); el.hidden = !el.hidden; if (!el.hidden) renderJournal(el, 100000); });
   $("helpLink").addEventListener("click", function (e) { e.preventDefault(); if (!$("playScreen").hidden) openTab("help"); else $("titleScreen").scrollIntoView(); });
@@ -396,6 +468,7 @@
   setInterval(function () { fetchSignals(useSignals); }, S.frictions ? S.frictions.MIN_REAL_GAP_MS / 3 : 3600000);
   var saved = load();
   if (saved && !saved.game.over) { var r = catchUp(); play(r); }
-  else if (saved && saved.game.over) { game = saved.game; sc = scenarioFor(game); titleScreen(); }
+  // A daily game that ended but was never sent opens on its ending (the board takes today and yesterday).
+  else if (saved && saved.game.over) { game = saved.game; sc = scenarioFor(game); if (dailyOpen(game)) endScreen(); else titleScreen(); }
   else titleScreen();
 })();

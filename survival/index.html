@@ -98,6 +98,8 @@
   .end .score { color: var(--green); font-size: 18px; margin: 8px 0; }
   .best td, .best th { padding: 2px 12px 2px 0; text-align: left; font-weight: normal; }
   .best th { color: var(--dim); }
+  .daily #dailyNote { margin-left: 10px; }
+  #dailyName { font: inherit; background: #000; color: inherit; border: 1px solid var(--dim); padding: 3px 6px; width: 16em; text-transform: uppercase; }
   /* ---- play screen: fits the window, nothing on it scrolls the page ---- */
   body.playing { height: 100vh; overflow: hidden; }
   body.playing .wrap { height: 100vh; display: flex; flex-direction: column; padding-bottom: 8px; }
@@ -206,6 +208,12 @@
       <p class="game-not-training">This is a game, not survival training. The rules follow real outdoor and search-and-rescue guidance as closely as a game can, but do not rely on it in the field.</p>
       <div id="continueBox" hidden><button class="big" id="continueBtn">CONTINUE</button><span id="continueInfo" class="tag"></span></div>
     </div>
+    <div class="panel daily" id="dailyPanel" hidden>
+      <h2 id="dailyTitle">TODAY'S CHALLENGE</h2>
+      <p id="dailyInfo"></p>
+      <p><button class="big" id="dailyBtn">PLAY TODAY'S</button><span id="dailyNote" class="tag"></span></p>
+      <table class="best" id="dailyBoard"></table>
+    </div>
     <div class="newrow">
       <div class="panel">
         <h2 id="levelsTitle">NEW GAME // CHOOSE HOW LONG UNTIL RESCUE</h2>
@@ -277,6 +285,12 @@
       <div id="endWrong"></div>
       <div id="endAfter"></div>
       <div id="endMarker"></div>
+      <div id="endDaily" hidden>
+        <h2>TODAY'S BOARD</h2>
+        <p id="endDailySend"><label for="dailyName">YOUR NAME FOR THE BOARD </label><input id="dailyName" maxlength="20" autocomplete="off" spellcheck="false"> <button class="quiet" id="dailySendBtn">SEND</button></p>
+        <p class="tag" id="endDailyMsg"></p>
+        <table class="best" id="endDailyBoard"></table>
+      </div>
       <p><button class="big" id="againBtn">NEW GAME</button><button class="quiet" id="endJournalBtn">READ THE JOURNAL</button></p>
       <div id="endJournal" class="journal" hidden></div>
     </div>
@@ -297,6 +311,9 @@
 <script src="/survival/engine/markers.js"></script>
 <script src="/survival/engine/seasons.js"></script>
 <script src="/survival/engine/variety.js"></script>
+<script src="/survival/engine/daily.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/gsr.js"></script>
 <script src="/survival/app.js"></script>
 <script src="/assets/notice.js" defer></script>
 </body>
