@@ -108,12 +108,14 @@
     var sc = world.scenario, key = (sc.cacheKey || sc.id) + "|" + world.seed;
     var arr = creekCache[key];
     if (!arr) {
-      arr = [0];
+      // base: water already running before any rain (spring snowmelt, 2026-12-11).
+      var base = sc.creek.base || 0;
+      arr = [base];
       var lvl = 0, dtH = CREEK_STEP_MIN / 60, decay = Math.exp(-dtH / sc.creek.drainHours);
       for (var i = 1; i <= (sc.generated.untilHours + 24) * 60 / CREEK_STEP_MIN; i++) {
         var r = keyframes(world, (i - 0.5) * dtH)[2];
         lvl = lvl * decay + r * sc.creek.fill * dtH;
-        arr.push(lvl);
+        arr.push(lvl + base);
       }
       creekCache[key] = arr;
     }

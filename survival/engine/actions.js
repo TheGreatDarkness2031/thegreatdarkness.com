@@ -686,6 +686,8 @@
 
   function feed(g, c, lead) {
     var f = g.fires[g.zone], G = c.G;
+    // The last coals can die while you reach for the wood (2026-12-11: this threw).
+    if (!f) return (lead + " The coals have gone cold.").trim();
     // A log on a fire that has some heat in it: hours of burn for one piece.
     if (G.near(g, "log") && (f.fuelMin >= 15 || !G.near(g, "fuel"))) {
       G.useNear(g, "log", 1); f.fuelMin += G.FIRE.LOG_MIN * (1 - 0.3 * g.damp.fuel); f.emberMin = 0;

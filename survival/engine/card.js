@@ -9,7 +9,7 @@
   "use strict";
   var SCENARIOS = ["treeline", "highbasin", "wrackline"];
   var LEVELS = ["standard", "long", "lost"];
-  var SEASONS = ["", "midwinter", "summer"];
+  var SEASONS = ["", "midwinter", "spring", "summer"];
   var CAUSES = ["HYPOTHERMIA", "DEHYDRATION", "INFECTION", "SHELLFISH POISONING", "DROWNING", "STARVATION", "HEAT ILLNESS"];
   // How it ended: G found by the ground search, S spotted from the air, W walked out, D died.
   var HOW = { G: "FOUND BY THE GROUND SEARCH", S: "SPOTTED FROM THE AIR", W: "FOUND THE WAY YOURSELF" };
@@ -52,7 +52,7 @@
   // The words on the card, top to bottom. scenarios = { id: scenario }.
   function texts(c, scenarios) {
     var sc = scenarios[c.scenario] || {}, L = (sc.levels || {})[c.level] || { name: c.level.toUpperCase() };
-    var season = c.season === "midwinter" ? "MIDWINTER // " : c.season === "summer" ? "HIGH SUMMER // " : "";
+    var season = { midwinter: "MIDWINTER // ", spring: "SPRING // ", summer: "HIGH SUMMER // " }[c.season] || "";
     var t = {
       head: "SCENARIO " + (sc.number || 1) + " // " + (sc.name || c.scenario.toUpperCase()) + " // " + season + L.name,
       result: c.how === "D" ? "DEAD" : c.how === "W" ? "WALKED OUT" : "RESCUED",

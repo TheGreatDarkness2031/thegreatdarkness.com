@@ -6,7 +6,8 @@
    a seeded roll, so the same seed always gives the same scenario and a game
    still replays exactly from seed + action log. Games saved before this (no
    g.vary) keep the base scenario.
-   forGame(base, seed, opts) -> the scenario to play; opts.season (seasons.js).
+   forGame(base, seed, opts) -> the scenario to play; opts.season (seasons.js:
+   midwinter, spring, summer; none = autumn).
    window.SURVIVAL.variety in the browser, require() in node. */
 (function (root) {
   "use strict";
@@ -139,7 +140,7 @@
       used[c.id] = true; picks.cards.push(c.id);
       sc.start = sc.start || {}; c.apply(sc.start);
       sc.start.text = (sc.start.text || "You wake in leaf litter at the edge of a clearing. Your head aches and you are thirsty. You don't know where you are.") + " " + c.text;
-      if (c.late) { var t = LATE_START[base.id] || 16.5; sc.startHour = Math.floor(t); sc.startMinute = Math.round((t % 1) * 60); }
+      if (c.late) { var t = sc.lateStart || LATE_START[base.id] || 16.5; sc.startHour = Math.floor(t); sc.startMinute = Math.round((t % 1) * 60); }
     }
 
     // Weather: one of the patterns, its times shifted. A late start needs a
