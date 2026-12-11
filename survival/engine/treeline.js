@@ -75,8 +75,10 @@
       ["creek", "bottomland", 15],
       ["creek", "ridge", 30],
       // Rough walking: the way can be lost (more in the dark, the rain or snow).
-      ["bottomland", "gorge", 240, { rough: true, wet: 60 }],
-      ["gorge", "road", 300, { rough: true, wet: 60 }]
+      // Harder here (owner, 2026-12-10): braided channels and logging slash
+      // (lost +0.15), the creek crossed again and again (wet 80).
+      ["bottomland", "gorge", 300, { rough: true, wet: 80, lost: 0.15 }],
+      ["gorge", "road", 360, { rough: true, wet: 80, lost: 0.15 }]
     ],
 
     // Controlled weather: open-ground values at these hours, straight lines between.

@@ -170,7 +170,7 @@
           var lk = World.linkOf(c.sc, trip.path[i], trip.path[i + 1]), lostP = 0;
           if (lk && lk[3] && lk[3].rough) {
             var cw = World.conditions(G.worldOf(g, c.sc), trip.path[i], g.min);
-            lostP = 0.2 + 0.35 * (1 - cw.light) + (cw.rain >= 0.3 || cw.snow ? 0.15 : 0);
+            lostP = 0.2 + 0.35 * (1 - cw.light) + (cw.rain >= 0.3 || cw.snow ? 0.15 : 0) + (lk[3].lost || 0);
           }
           G.advance(g, c.sc, leg.minutes, "walk");
           if (g.over) break;
