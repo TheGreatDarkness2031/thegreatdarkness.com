@@ -99,6 +99,9 @@
   .best td, .best th { padding: 2px 12px 2px 0; text-align: left; font-weight: normal; }
   .best th { color: var(--dim); }
   .daily #dailyNote { margin-left: 10px; }
+  canvas.card { display: block; width: 100%; max-width: 600px; height: auto; border: 1px solid var(--dim); margin: 6px 0; }
+  #cardLink { font: inherit; background: #000; color: inherit; border: 1px solid var(--dim); padding: 3px 6px; width: 100%; max-width: 600px; }
+  #cardMsg { margin-left: 10px; }
   #dailyName { font: inherit; background: #000; color: inherit; border: 1px solid var(--dim); padding: 3px 6px; width: 16em; text-transform: uppercase; }
   /* ---- play screen: fits the window, nothing on it scrolls the page ---- */
   body.playing { height: 100vh; overflow: hidden; }
@@ -275,6 +278,14 @@
     </div>
   </section>
 
+  <!-- A shared ending card (?card=) -->
+  <section id="cardScreen" hidden>
+    <div class="panel end">
+      <canvas id="sharedCanvas" class="card" width="1200" height="630" role="img" aria-label="Ending card"></canvas>
+      <p><button class="big" id="cardPlayBtn">PLAY SURVIVAL</button></p>
+    </div>
+  </section>
+
   <!-- The end -->
   <section id="endScreen" hidden>
     <div class="panel end">
@@ -285,6 +296,12 @@
       <div id="endWrong"></div>
       <div id="endAfter"></div>
       <div id="endMarker"></div>
+      <div id="endCard">
+        <h2>THE CARD</h2>
+        <canvas id="cardCanvas" class="card" width="1200" height="630" role="img" aria-label="Ending card"></canvas>
+        <p><button class="quiet" id="cardSaveBtn">SAVE PICTURE</button><button class="quiet" id="cardLinkBtn">SHARE LINK</button><span class="tag" id="cardMsg"></span></p>
+        <p id="cardLinkRow" hidden><input id="cardLink" readonly aria-label="Link to this card"></p>
+      </div>
       <div id="endDaily" hidden>
         <h2>TODAY'S BOARD</h2>
         <p id="endDailySend"><label for="dailyName">YOUR NAME FOR THE BOARD </label><input id="dailyName" maxlength="20" autocomplete="off" spellcheck="false"> <button class="quiet" id="dailySendBtn">SEND</button></p>
@@ -312,6 +329,7 @@
 <script src="/survival/engine/seasons.js"></script>
 <script src="/survival/engine/variety.js"></script>
 <script src="/survival/engine/daily.js"></script>
+<script src="/survival/engine/card.js"></script>
 <script src="/assets/config.js"></script>
 <script src="/assets/gsr.js"></script>
 <script src="/survival/app.js"></script>

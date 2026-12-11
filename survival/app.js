@@ -59,10 +59,50 @@
     if (!game || game.markerSent) return;
     game.markerToken = game.markerToken || markerToken();
     var body = S.markers.payload(game, sc, phrase >= 0 ? phrase : null, game.markerToken);
-    game.markerSent = true; save();
+    game.markerSent = true; game.markerPhrase = phrase >= 0 ? phrase : -1; save();
     if (body && window.fetch) fetch(MK_URL + "survival_marker_add", { method: "POST", headers: mkHeaders(), body: JSON.stringify(body) }).then(function () {}, function () {});
     var id = sc.id; markersAsked[id] = false;   // read again next time, so your own shows
     renderEndMarker();
+    renderCard();
+  }
+
+  // ---- the ending card (card.js): a picture to save and a link that shows it ----
+  function cardFacts() { return S.card ? S.card.fromGame(game, sc, SS.epilogue(game, sc).score) : null; }
+  function cardUrl(c) { return location.origin + "/survival/?card=" + S.card.encode(c); }
+  function drawCardOn(canvas, c) { var ctx = canvas.getContext && canvas.getContext("2d"); if (ctx) S.card.draw(ctx, S.card.texts(c, S.scenarios)); }
+  function renderCard() {
+    var c = cardFacts(); $("endCard").hidden = !c; if (!c) return;
+    drawCardOn($("cardCanvas"), c);
+    $("cardMsg").textContent = ""; $("cardLinkRow").hidden = true;
+  }
+  function saveCard() {
+    var c = cardFacts(), cv = $("cardCanvas"); if (!c || !cv.toBlob) return;
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      var el = document.createElement("a");
+      el.href = URL.createObjectURL(blob);
+      el.download = "survival-" + c.scenario + "-" + (c.how === "D" ? "dead" : c.how === "W" ? "walked-out" : "rescued") + "-" + c.hours + "h.png";
+      document.body.appendChild(el); el.click(); el.remove();
+      setTimeout(function () { URL.revokeObjectURL(el.href); }, 4000);
+    }, "image/png");
+  }
+  function shareCard() {
+    var c = cardFacts(); if (!c) return;
+    var url = cardUrl(c), t = S.card.texts(c, S.scenarios);
+    var shown = function (msg) { $("cardLink").value = url; $("cardLinkRow").hidden = false; $("cardMsg").textContent = msg; };
+    if (navigator.share) { navigator.share({ title: "SURVIVAL", text: t.result + " // " + t.detail, url: url }).then(function () {}, function () { shown(""); }); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { shown("LINK COPIED."); }, function () { shown(""); });
+    else shown("");
+  }
+  // Opened from a shared link: show that card, then the game.
+  function sharedCard() {
+    var m = /[?&]card=([^&#]*)/.exec(location.search), c = m && S.card ? S.card.decode(decodeURIComponent(m[1])) : null;
+    if (!c) return false;
+    show("cardScreen");
+    drawCardOn($("sharedCanvas"), c);
+    var t = S.card.texts(c, S.scenarios);
+    $("sharedCanvas").setAttribute("aria-label", [t.head, t.result, t.detail, t.marker, t.daily, t.score].filter(Boolean).join(". "));
+    return true;
   }
 
   function scenarioOf(id) { return S.scenarios[id] || S.scenarios.treeline; }
@@ -156,7 +196,7 @@
 
   // ---- screens ----
   function show(id) {
-    ["titleScreen", "playScreen", "endScreen"].forEach(function (s) { $(s).hidden = s !== id; });
+    ["titleScreen", "playScreen", "endScreen", "cardScreen"].forEach(function (s) { $(s).hidden = s !== id; });
     document.body.classList.toggle("playing", id === "playScreen");
     if (id !== "playScreen") closeDrawer();
   }
@@ -364,6 +404,7 @@
     $("endWrong").innerHTML = list("WHAT WENT WRONG", ep.wrong);
     $("endAfter").innerHTML = list("AFTERWARDS", ep.after);
     renderEndMarker();
+    renderCard();
     endDaily(ep);
     $("endJournal").hidden = true;
   }
@@ -449,6 +490,9 @@
   $("newGameBtn").addEventListener("click", function () { save(); titleScreen(); });
   $("againBtn").addEventListener("click", function () { titleScreen(); });
   $("dailyBtn").addEventListener("click", startDaily);
+  $("cardSaveBtn").addEventListener("click", saveCard);
+  $("cardLinkBtn").addEventListener("click", shareCard);
+  $("cardPlayBtn").addEventListener("click", function () { history.replaceState(null, "", "/survival/"); var sv = load(); if (sv && !sv.game.over) { var r = catchUp(); play(r); } else titleScreen(); });
   $("dailySendBtn").addEventListener("click", sendDaily);
   $("dailyName").addEventListener("keydown", function (e) { if (e.key === "Enter") sendDaily(); });
   $("continueBtn").addEventListener("click", function () { var r = catchUp(); play(r); });
@@ -467,7 +511,8 @@
   fetchSignals(useSignals);
   setInterval(function () { fetchSignals(useSignals); }, S.frictions ? S.frictions.MIN_REAL_GAP_MS / 3 : 3600000);
   var saved = load();
-  if (saved && !saved.game.over) { var r = catchUp(); play(r); }
+  if (sharedCard()) { if (saved && saved.game.over) { game = saved.game; sc = scenarioFor(game); } }
+  else if (saved && !saved.game.over) { var r = catchUp(); play(r); }
   // A daily game that ended but was never sent opens on its ending (the board takes today and yesterday).
   else if (saved && saved.game.over) { game = saved.game; sc = scenarioFor(game); if (dailyOpen(game)) endScreen(); else titleScreen(); }
   else titleScreen();
