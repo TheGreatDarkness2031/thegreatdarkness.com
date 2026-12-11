@@ -24,6 +24,47 @@
     if (S.frictions.apply(game, sc, signals, Date.now()).length) save();
   }
 
+  // Grave markers (owner, 2026-12-10): the 3 newest at each place, read once per
+  // scenario from Supabase (publishable key, public by design). Display only:
+  // never part of the game state. Any failure = no markers, the game plays on.
+  var MK_URL = "https://lshgovxyhbaznshylzhq.supabase.co/rest/v1/rpc/";
+  var MK_KEY = "sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-";
+  var markers = {}, markersAsked = {};
+  function mkHeaders() { return { apikey: MK_KEY, Authorization: "Bearer " + MK_KEY, "content-type": "application/json" }; }
+  function askMarkers() {
+    if (!sc || markersAsked[sc.id] || !window.fetch || !S.markers) return;
+    var id = sc.id; markersAsked[id] = true;
+    fetch(MK_URL + "survival_markers_read?p_scenario=" + encodeURIComponent(id), { headers: mkHeaders(), cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && typeof j === "object") { markers[id] = j; if (game && !game.over && sc && sc.id === id) renderMarkers(); } }, function () { /* none */ });
+  }
+  function renderMarkers() {
+    var el = $("markers"); if (!el || !S.markers) return;
+    var list = S.markers.here(markers[sc.id], sc, game.zone);
+    el.hidden = !list.length;
+    el.innerHTML = list.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("");
+  }
+  function markerToken() { var t = ""; for (var i = 0; i < 16; i++) t += Math.floor(Math.random() * 16).toString(16); return t; }
+  // After a death: pick last words (or none); sent once, whatever the network does.
+  function renderEndMarker() {
+    var box = $("endMarker"); if (!box) return;
+    var can = S.markers && S.markers.payload(game, sc, null, "0000000000000000");
+    if (!can) { box.innerHTML = ""; return; }
+    if (game.markerSent) { box.innerHTML = "<p class='tag'>A marker stands at the " + esc(sc.zones[game.zone].name.toLowerCase()) + ".</p>"; return; }
+    box.innerHTML = "<h2>LEAVE A MARKER</h2><p class='tag'>Others who come this way will find it. Choose the words scratched under it.</p><div class='phrases'>" +
+      S.markers.PHRASES.map(function (p, i) { return "<button class='quiet' data-ph='" + i + "'>" + esc(p) + "</button>"; }).join("") +
+      "<button class='quiet' data-ph='-1'>NO WORDS</button></div>";
+  }
+  function leaveMarker(phrase) {
+    if (!game || game.markerSent) return;
+    game.markerToken = game.markerToken || markerToken();
+    var body = S.markers.payload(game, sc, phrase >= 0 ? phrase : null, game.markerToken);
+    game.markerSent = true; save();
+    if (body && window.fetch) fetch(MK_URL + "survival_marker_add", { method: "POST", headers: mkHeaders(), body: JSON.stringify(body) }).then(function () {}, function () {});
+    var id = sc.id; markersAsked[id] = false;   // read again next time, so your own shows
+    renderEndMarker();
+  }
+
   function scenarioOf(id) { return S.scenarios[id] || S.scenarios.treeline; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
@@ -141,6 +182,7 @@
       return "<span><span class='k'>" + r[0] + "</span><span class='" + cls + "'>" + esc(r[1]) + "</span>" + (r[2] || "") + "</span>";
     }).join("");
     $("situation").textContent = SS.situation(game, sc);
+    askMarkers(); renderMarkers();
     suggestions = SS.suggestions(game, sc);
     var grp = null;
     // Drawn group by group (a group's slots added later, like the 2026-12-10
@@ -248,6 +290,7 @@
     $("endRight").innerHTML = list("WHAT WENT RIGHT", ep.right);
     $("endWrong").innerHTML = list("WHAT WENT WRONG", ep.wrong);
     $("endAfter").innerHTML = list("AFTERWARDS", ep.after);
+    renderEndMarker();
     $("endJournal").hidden = true;
   }
 
@@ -311,6 +354,9 @@
     var b = e.target.closest("button[data-i]"); if (!b) return;
     var s = suggestions[+b.dataset.i]; if (!s) return;
     if (b.dataset.wait) doAction("wait", +b.dataset.wait); else doAction(s.id, s.arg, b.dataset.rep ? +b.dataset.rep : undefined);
+  });
+  $("endMarker").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-ph]"); if (b) leaveMarker(Number(b.dataset.ph));
   });
   $("places").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-p]"); if (!b) return;

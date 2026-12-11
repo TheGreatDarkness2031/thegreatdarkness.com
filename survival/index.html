@@ -31,6 +31,8 @@
   .status .k { color: var(--dim); }
   .ok { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); }
   .sit { font-size: 15px; }
+  .markers p { margin: 4px 0 0; font-size: 14px; color: #b9b0a0; font-style: italic; }
+  .phrases { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   ol.acts { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 10px; }
   @media (max-width: 560px) { ol.acts { columns: 1; } }
   ol.acts li { break-inside: avoid; margin: 0 0 3px; }
@@ -231,6 +233,7 @@
         </div>
         <div id="feed" class="feed" tabindex="0" aria-label="What has happened" aria-live="polite"></div>
         <div class="sit now" id="situation"></div>
+        <div class="markers" id="markers" hidden></div>
         <div class="reply" id="reply"></div>
         <form class="prompt" id="prompt" autocomplete="off">
           <label for="cmd">&gt;</label>
@@ -272,6 +275,7 @@
       <div id="endRight"></div>
       <div id="endWrong"></div>
       <div id="endAfter"></div>
+      <div id="endMarker"></div>
       <p><button class="big" id="againBtn">NEW GAME</button><button class="quiet" id="endJournalBtn">READ THE JOURNAL</button></p>
       <div id="endJournal" class="journal" hidden></div>
     </div>
@@ -289,6 +293,7 @@
 <script src="/survival/engine/session.js"></script>
 <script src="/survival/engine/parser.js"></script>
 <script src="/survival/engine/frictions.js"></script>
+<script src="/survival/engine/markers.js"></script>
 <script src="/survival/app.js"></script>
 <script src="/assets/notice.js" defer></script>
 </body>
