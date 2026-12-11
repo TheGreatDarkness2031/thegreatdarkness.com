@@ -587,6 +587,28 @@
     });
   }
 
+  // ---- the journal as found pages (2026-12-10) ----
+  // One page per day of the game; a busy day runs on to more pages. Each line
+  // keeps its time; time away is marked. The notebook ends with blank pages.
+  var PAGE_LINES = 14;
+  function pages(g, sc, perPage) {
+    perPage = perPage || PAGE_LINES;
+    var days = [];
+    (g.journal || []).forEach(function (e) {
+      var p = K.parts(sc, e.min), d = days[days.length - 1];
+      if (!d || d.day !== p.day) { d = { day: p.day, date: K.dateLabel(sc, e.min), lines: [] }; days.push(d); }
+      d.lines.push({ time: (p.hour < 10 ? "0" : "") + p.hour + ":" + (p.minute < 10 ? "0" : "") + p.minute, text: e.text, away: !!e.away });
+    });
+    // A long day is shared out evenly over its pages (never one line left over).
+    var out = [];
+    days.forEach(function (d) {
+      var n = Math.ceil(d.lines.length / perPage), size = Math.ceil(d.lines.length / n);
+      for (var k = 0; k < n; k++) out.push({ day: d.day, title: "DAY " + d.day + (k ? ", CONTINUED" : ""), date: d.date, lines: d.lines.slice(k * size, (k + 1) * size) });
+    });
+    out.forEach(function (pg, i) { pg.n = i + 1; pg.of = out.length; });
+    return out;
+  }
+
   // ---- ending ----
   function score(g, sc) {
     var L = G.levelOf(g, sc), h = Math.min(g.min, L.rescueH * 60) / 60, d = B.describe(g.body);
@@ -680,7 +702,7 @@
 
   var api = { ORDERS: ORDERS, replay: replay, replayOnto: replayOnto, setOrder: setOrder, runAway: runAway, applyAway: applyAway, searchLine: searchLine, situation: situation, estimate: estimate,
               suggestions: suggestions, catalog: catalog, discover: discover, BASICS: BASICS, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, dayBar: dayBar, endsAfterDark: endsAfterDark, orderNote: orderNote, reflexes: reflexes,
-              STANDING: STANDING, standingFor: standingFor, ordersOf: ordersOf, setStanding: setStanding, standing: standing, wait: wait, WAIT_CAP: WAIT_CAP, inventory: inventory, map: map, epilogue: epilogue, score: score };
+              STANDING: STANDING, standingFor: standingFor, ordersOf: ordersOf, setStanding: setStanding, standing: standing, wait: wait, WAIT_CAP: WAIT_CAP, inventory: inventory, map: map, epilogue: epilogue, score: score, pages: pages };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.session = api; }
 })(this);

@@ -372,6 +372,23 @@
     el.scrollTop = el.scrollHeight;
   }
 
+  // ---- the journal as found pages (2026-12-10): opened from the ending ----
+  var book = [], bookAt = 0;
+  function openBook() { book = SS.pages(game, sc); bookAt = 0; $("endJournal").hidden = false; renderBook(); }
+  function turnPage(d) { var n = bookAt + d; if (n >= 0 && n < book.length) { bookAt = n; renderBook(); } }
+  function renderBook() {
+    var pg = book[bookAt], el = $("endJournal");
+    if (!pg) { el.innerHTML = ""; return; }
+    var last = bookAt === book.length - 1;
+    el.innerHTML = "<div class='page' aria-live='polite'><div class='ph'><b>" + esc(pg.title) + "</b><span>" + esc(pg.date) + "</span></div>" +
+      pg.lines.map(function (l) { return "<p" + (l.away ? " class='away'" : "") + "><span class='t'>" + esc(l.time) + "</span>" + esc(l.text) + "</p>"; }).join("") +
+      (last ? "<p class='blank'>The pages after this one are blank.</p>" : "") +
+      "<div class='pf'>PAGE " + pg.n + " OF " + pg.of + "</div></div>" +
+      "<p class='turn'><button class='quiet' id='pgPrev'" + (bookAt ? "" : " disabled") + ">&lt; EARLIER</button><button class='quiet' id='pgNext'" + (last ? " disabled" : "") + ">LATER &gt;</button></p>";
+    $("pgPrev").addEventListener("click", function () { turnPage(-1); });
+    $("pgNext").addEventListener("click", function () { turnPage(1); });
+  }
+
   // ORDERS: standing orders, on/off. They run while you WAIT and while you are away.
   function renderStanding() {
     var on = SS.ordersOf(game), list = SS.standingFor(sc);
@@ -496,7 +513,11 @@
   $("dailySendBtn").addEventListener("click", sendDaily);
   $("dailyName").addEventListener("keydown", function (e) { if (e.key === "Enter") sendDaily(); });
   $("continueBtn").addEventListener("click", function () { var r = catchUp(); play(r); });
-  $("endJournalBtn").addEventListener("click", function () { var el = $("endJournal"); el.hidden = !el.hidden; if (!el.hidden) renderJournal(el, 100000); });
+  $("endJournalBtn").addEventListener("click", function () { if ($("endJournal").hidden) openBook(); else $("endJournal").hidden = true; });
+  document.addEventListener("keydown", function (e) {
+    if ($("endScreen").hidden || $("endJournal").hidden || /INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) return;
+    if (e.key === "ArrowLeft") turnPage(-1); else if (e.key === "ArrowRight") turnPage(1);
+  });
   $("helpLink").addEventListener("click", function (e) { e.preventDefault(); if (!$("playScreen").hidden) openTab("help"); else $("titleScreen").scrollIntoView(); });
 
   // Coming back to the tab after a while counts as away time.

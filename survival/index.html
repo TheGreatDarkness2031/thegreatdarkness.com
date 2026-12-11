@@ -99,6 +99,15 @@
   .best td, .best th { padding: 2px 12px 2px 0; text-align: left; font-weight: normal; }
   .best th { color: var(--dim); }
   .daily #dailyNote { margin-left: 10px; }
+  .book .page { background: #e8e1cc; color: #2b261c; padding: 20px 26px 40px; max-width: 640px; min-height: 380px; position: relative; font-size: 14px; line-height: 1.45;
+    box-shadow: 0 2px 12px rgba(0,0,0,.7); transform: rotate(-0.4deg); margin: 8px 0 4px; }
+  .book .ph { display: flex; justify-content: space-between; border-bottom: 1px solid #a89c7a; margin-bottom: 10px; padding-bottom: 4px; letter-spacing: 2px; }
+  .book .page p { margin: 0 0 6px; }
+  .book .t { color: #5e5540; margin-right: 10px; }
+  .book .away { color: #5e5540; font-style: italic; }
+  .book .blank { color: #5e5540; font-style: italic; margin-top: 18px; }
+  .book .pf { position: absolute; bottom: 12px; right: 22px; color: #5e5540; font-size: 12px; letter-spacing: 1px; }
+  .book .turn button[disabled] { opacity: .4; }
   canvas.card { display: block; width: 100%; max-width: 600px; height: auto; border: 1px solid var(--dim); margin: 6px 0; }
   #cardLink { font: inherit; background: #000; color: inherit; border: 1px solid var(--dim); padding: 3px 6px; width: 100%; max-width: 600px; }
   #cardMsg { margin-left: 10px; }
@@ -309,7 +318,7 @@
         <table class="best" id="endDailyBoard"></table>
       </div>
       <p><button class="big" id="againBtn">NEW GAME</button><button class="quiet" id="endJournalBtn">READ THE JOURNAL</button></p>
-      <div id="endJournal" class="journal" hidden></div>
+      <div id="endJournal" class="book" hidden></div>
     </div>
   </section>
 </div>
