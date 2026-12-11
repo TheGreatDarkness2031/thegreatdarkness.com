@@ -152,7 +152,12 @@
     var sh = env.shelter || {};
     var rainIn = (env.rain || 0) * (1 - (sh.rain || 0));
     b.wetPct += rainIn * 45 * (1 - (gear.rainBlock || 0)) * hrs;
-    if (rainIn < 0.05) {
+    // Snow on the ground (MIDWINTER, 2026-12-11): walking through it packs it
+    // into trouser legs and boots, sitting or lying on it melts it into your
+    // clothes. env.soakH = % per hour, up to env.soakCap; no drying below it.
+    var soaking = (env.soakH || 0) > 0 && b.wetPct < (env.soakCap || 100);
+    if (soaking) b.wetPct = Math.min(env.soakCap || 100, b.wetPct + env.soakH * hrs);
+    if (rainIn < 0.05 && !soaking) {
       var dry = 3 + (env.windKmh || 0) * (1 - (sh.wind || 0)) * 0.25 + (env.fireW || 0) / 10;
       if (env.airC < 0) dry *= 0.5;
       b.wetPct -= dry * hrs;

@@ -29,24 +29,29 @@
       name: "MIDWINTER",
       treeline: {
         month: 0, day: 9, sunrise: "07:30", sunset: "16:50",
-        climate: { highC: -1, lowC: -11, wind: 10, storm: 32, rain: 0.5 },
-        generated: { untilHours: 400, highC: -1, coolPerDay: 0, swingC: 6, frontChance: 0.35, nightDrop: 10, nightDropVar: 4 },
+        climate: { highC: -1, lowC: -13, wind: 10, storm: 32, rain: 0.5 },
+        generated: { untilHours: 400, highC: -1, coolPerDay: 0, swingC: 6, frontChance: 0.35, nightDrop: 11, nightDropVar: 5 },
         // A winter jacket over the hoodie and jeans; boots.
         clothing: [{ clo: 0.75, wetKeep: 0.3 }, { clo: 0.6, wetKeep: 0.7, windBlock: 0.5 }],
         remove: ["acorns", "crayfish"], snow: true,
+        // Jeans and boots in snow: the legs soak through walking, more in wet snow.
+        snowGround: { walkH: 20, walkCap: 27, wetSnowCapAdd: 15, sitH: 3, sitCap: 8 },
         intro: "You wake in the snow at the edge of a clearing in a hardwood forest, early January. A winter jacket over a hoodie, jeans, boots, a wool blanket. Nothing in your pockets.",
         startText: "You wake in the snow at the edge of a clearing. Your head aches and you are thirsty. You don't know where you are.",
         say: { drink: "You break the ice at the edge where the water still runs and drink. It is so cold it hurts your teeth." }
       },
       highbasin: {
         month: 0, day: 6, sunrise: "07:20", sunset: "16:45",
-        climate: { highC: -5, lowC: -16, wind: 15, storm: 45, rain: 0.4 },
-        generated: { untilHours: 400, highC: -5, coolPerDay: 0, swingC: 5, frontChance: 0.3, nightDrop: 11, nightDropVar: 4 },
+        climate: { highC: -5, lowC: -18, wind: 15, storm: 45, rain: 0.4 },
+        generated: { untilHours: 400, highC: -5, coolPerDay: 0, swingC: 5, frontChance: 0.3, nightDrop: 12, nightDropVar: 5 },
         // Winter layers: synthetic underneath, a puffy jacket, the shell.
         clothing: [{ clo: 1.3, wetKeep: 0.75 }, { clo: 0.15, wetKeep: 1, windBlock: 0.7, rainBlock: 0.75 }],
         remove: ["rosehips"], snow: true,
+        // Snowshoes and shell trousers: the snow gets in less.
+        snowGround: { walkH: 10, walkCap: 15, wetSnowCapAdd: 10, sitH: 3, sitCap: 8 },
         intro: "Early January, high in the mountains on snowshoes. You came down off a pass too fast and your ankle went over between two buried rocks. Your phone took the fall too. You have a day pack: half a litre of water, a lighter with a few lights left, a puffy jacket, a shell, a foil emergency blanket and a granola bar. You were due back at the trailhead tonight.",
         swap: [["The sun is warm on the rocks.", "The sun is bright on the snow and gives no warmth."], ["a small lake", "a small frozen lake"]],
+        sky: { cloud: "Low cloud hangs over the snow." },
         say: { drink: "You chip through the ice at the outlet, where the water still moves under it, and drink." },
         events: { ELK: "A branch somewhere below lets go of its snow with a soft rush.", PIKA: "Snow slides off a boulder with a hiss and goes quiet." }
       },
@@ -68,6 +73,11 @@
         clothing: { clo: 0.45, wetKeep: 0.3 },
         remove: ["acorns"],
         startBody: { waterShortL: 1.1 },              // a hot morning since your last drink
+        cards: {
+          LIGHTER: "In the pocket of your shorts there is a cheap lighter. It sloshes when you shake it: not much left.",
+          "FULL BOTTLE": "A half-crushed plastic bottle lies in the leaves beside you, still full."
+        },
+        lateText: "It is already evening. The sun is low behind the trees and the shadows are long.",
         intro: "You wake in leaf litter at the edge of a clearing in a hardwood forest, mid-July. The air is heavy and hot. A T-shirt, shorts, sneakers, a wool blanket. Nothing in your pockets.",
         say: { drink: "You lie on the bank and drink until your stomach is tight. The water is cool and tastes of stone." }
       },
@@ -77,6 +87,7 @@
         generated: { untilHours: 400, highC: 19, coolPerDay: 0, swingC: 5, frontChance: 0.35, nightDrop: 13, nightDropVar: 3 },
         remove: ["rosehips"],
         intro: "Late July, high in the mountains. You came down off a pass too fast and your ankle went over on the talus. Your phone took the fall too. You have a day pack: half a litre of water, a lighter with a few lights left, a fleece, a rain shell, a foil emergency blanket and a granola bar. You were due back at the trailhead tonight.",
+        lateText: "It is already evening. The sun is low over the ridge and the shadows are long.",
         events: { ELK: "A cow elk barks an alarm somewhere below, sharp as a dog. Then nothing from the trees." }
       },
       wrackline: {
@@ -87,7 +98,9 @@
         // The swim: salt water swallowed, then hours in the sun and wind on the gravel.
         startBody: { waterShortL: 1.3 },
         intro: "Mid-July on a wild stretch of coast. A fog bank and a breaking swell rolled your sea kayak off a rocky point at half past three. You swam to a gravel cove and dragged yourself out, soaked, in a life jacket, a fleece and a paddling jacket. The kayak is gone. A small dry bag clipped to the life jacket held a lighter, a whistle and a granola bar.",
-        swap: [["Rain is blowing in off the water.", "Fog is blowing in off the water."]]
+        swap: [["Rain is blowing in off the water.", "Fog is blowing in off the water."]],
+        sky: { rain: "Rain is blowing in off the water.", clear: "Fog is blowing in off the water." },
+        lateText: "The sun is low over the water. You must have lain here for hours."
       }
     },
     spring: {
@@ -133,6 +146,7 @@
         startBody: { coreC: 35.3 },
         intro: "Mid-April on a wild stretch of coast. A spring gale came up fast and rolled your sea kayak off a rocky point at half past three. You swam to a gravel cove through water cold enough to stop your breath and dragged yourself out, soaked, in a life jacket, a fleece and a paddling jacket. The kayak is gone. A small dry bag clipped to the life jacket held a lighter, a whistle and a granola bar.",
         swap: [["Rain is blowing in off the water.", "Cold rain is blowing in off the water."]],
+        lateText: "The light is already going. You must have lain here a long time.",
         say: { drink: "You drink from the creek above the tide line. It runs high and brown after the rain and tastes of cedar." },
         events: { SEALIONS: "Out past the point a gray whale blows, a low bushy puff, and is gone." }
       }
@@ -156,15 +170,23 @@
       if (l[3].rough && s.links.lostAdd) l[3].lost = (l[3].lost || 0) + s.links.lostAdd;
     });
     if (s.clothing) sc.clothing = s.clothing;
+    if (s.snowGround) sc.snowGround = s.snowGround;
     if (s.intro) sc.intro = s.intro;
     sc.start = sc.start || {};
     if (s.startText) sc.start.text = s.startText;
     if (s.startWet != null) sc.start.wetPct = Math.max(sc.start.wetPct || 0, s.startWet);
     if (s.startBody) { sc.start.body = Object.assign({}, sc.start.body || {}, s.startBody); }
+    if (sc.startSky) sc.startSky = Object.assign({}, sc.startSky);
     (s.swap || []).forEach(function (p) {
       if (sc.start.text) sc.start.text = sc.start.text.split(p[0]).join(p[1]);
       if (sc.intro) sc.intro = sc.intro.split(p[0]).join(p[1]);
+      if (sc.startSky) Object.keys(sc.startSky).forEach(function (k) { sc.startSky[k] = sc.startSky[k].split(p[0]).join(p[1]); });
     });
+    // The start text's weather line by the weather the game starts in (variety.js).
+    if (s.sky && sc.startSky) Object.keys(s.sky).forEach(function (k) { sc.startSky[k] = s.sky[k]; });
+    // Start cards in this season's words; a late start by this season's light.
+    if (s.cards) sc.cardText = Object.assign({}, sc.cardText || {}, s.cards);
+    if (s.lateText) sc.lateText = s.lateText;
     if (s.say) { sc.say = sc.say || {}; Object.keys(s.say).forEach(function (k) { sc.say[k] = s.say[k]; }); }
     (s.remove || []).forEach(function (k) {
       Object.keys(sc.zones).forEach(function (z) {

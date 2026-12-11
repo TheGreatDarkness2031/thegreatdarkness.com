@@ -92,7 +92,8 @@
   // Each changes what you start with or how you are; the start text says so.
   var CARDS = [
     { id: "LIGHTER", not: ["highbasin"], text: "In your jeans pocket there is a cheap lighter. It sloshes when you shake it: not much left.",
-      apply: function (st) { st.lighter = { uses: 2, wet: false }; } },
+      // A lighter that was in a dry bag stays in it (WRACK LINE).
+      apply: function (st) { var dry = st.lighter && st.lighter.dry; st.lighter = { uses: 2, wet: false }; if (dry) st.lighter.dry = true; } },
     { id: "FULL BOTTLE", not: ["highbasin"], text: "A half-crushed plastic bottle is in your hoodie pocket, still full.",
       apply: function (st) { st.bottle = { litres: 1, cap: 1, safe: true }; } },
     { id: "ANKLE", not: ["highbasin"], text: "Your ankle is swollen and hot. You must have turned it when you fell.",
@@ -107,7 +108,25 @@
       apply: function (st) { if (st.bottle) st.bottle.litres = st.bottle.cap || 1; } },
     { id: "LATE", text: "The light is already going.", late: true, apply: function () {} }
   ];
+  // A late start is this long before the season's sunset (2026-12-11; autumn
+  // stays 16:30 / 17:00 / 15:30). A season's own `late` hour still wins (spring).
+  // LATE_START = the clock times before 2026-12-11, for games saved before then.
+  var LATE_BEFORE_MIN = { treeline: 105, highbasin: 100, wrackline: 70 };
   var LATE_START = { treeline: 16.5, highbasin: 17, wrackline: 15.5 };
+  function hm(s) { var a = String(s).split(":"); return (+a[0]) * 60 + (+a[1] || 0); }
+  function lateStartMin(sc, id, legacy) {
+    if (sc.lateStart) return Math.round(sc.lateStart * 60);
+    if (legacy || !sc.sunset) return Math.round((LATE_START[id] || 16.5) * 60);
+    return Math.round((hm(sc.sunset) - (LATE_BEFORE_MIN[id] || 105)) / 5) * 5;
+  }
+
+  // The start text's weather line (sc.startSky: line = the sentence in the text;
+  // clear, cloud, rain, snow = what it says in that weather) by the open weather
+  // at the first minute, so the words never disagree with the sky.
+  function skyKind(w) { return w.rain >= 0.05 ? (w.airC <= 1 ? "snow" : "rain") : w.cloud >= 0.85 ? "cloud" : "clear"; }
+  function skyLine(sky, kind) {
+    return sky[kind] || (kind === "snow" ? sky.rain : null) || (kind === "cloud" ? sky.clear : null) || sky.line;
+  }
 
   // ---- situation ----
   var SITUATIONS = [
@@ -118,7 +137,9 @@
   var cache = {};
   function forGame(base, seed, opts) {
     opts = opts || {};
-    var key = base.id + "|" + seed + "|" + (opts.season || "");
+    // opts.startAt: the game's recorded start (minutes after midnight, g.startAt);
+    // opts.legacyLate: a game saved before 2026-12-11 (no g.startAt) keeps the old late clock.
+    var key = base.id + "|" + seed + "|" + (opts.season || "") + (opts.startAt != null ? "|@" + opts.startAt : opts.legacyLate ? "|L" : "");
     if (cache[key]) return cache[key];
     var r = function (what) { return World.roll(seed, "vary", base.id, what); };
     var sc = clone(base);
@@ -139,9 +160,11 @@
       if (!c || used[c.id]) continue;
       used[c.id] = true; picks.cards.push(c.id);
       sc.start = sc.start || {}; c.apply(sc.start);
-      sc.start.text = (sc.start.text || "You wake in leaf litter at the edge of a clearing. Your head aches and you are thirsty. You don't know where you are.") + " " + c.text;
-      if (c.late) { var t = sc.lateStart || LATE_START[base.id] || 16.5; sc.startHour = Math.floor(t); sc.startMinute = Math.round((t % 1) * 60); }
+      var said = (c.late && sc.lateText) || (sc.cardText && sc.cardText[c.id]) || c.text;
+      sc.start.text = (sc.start.text || "You wake in leaf litter at the edge of a clearing. Your head aches and you are thirsty. You don't know where you are.") + " " + said;
+      if (c.late) { var t = lateStartMin(sc, base.id, opts.legacyLate); sc.startHour = Math.floor(t / 60); sc.startMinute = t % 60; }
     }
+    if (opts.startAt != null) { sc.startHour = Math.floor(opts.startAt / 60); sc.startMinute = opts.startAt % 60; }
 
     // Weather: one of the patterns, its times shifted. A late start needs a
     // pattern written for its clock (the script assumes the usual start).
@@ -151,6 +174,11 @@
     var shift = Math.round((r("shift") - 0.5) * 8);
     picks.pattern = p.id; picks.shift = shift;
     if (p.id !== "SCRIPTED" && cl) sc.weather = patternWeather(sc, cl, p, shift);
+    if (sc.startSky && sc.start && sc.start.text) {
+      var kind = skyKind(World.openWeather({ scenario: sc, seed: seed }, 0)), line = skyLine(sc.startSky, kind);
+      picks.sky = kind;
+      if (line && line !== sc.startSky.line) sc.start.text = sc.start.text.split(sc.startSky.line).join(line);
+    }
 
     // Where things are.
     var zones = Object.keys(sc.zones).filter(function (z) { return !sc.zones[z].exit; });
@@ -192,7 +220,7 @@
     return sc;
   }
 
-  var api = { forGame: forGame, PATTERNS: PATTERNS, CARDS: CARDS, CLIMATE: CLIMATE, patternWeather: patternWeather };
+  var api = { forGame: forGame, PATTERNS: PATTERNS, CARDS: CARDS, CLIMATE: CLIMATE, patternWeather: patternWeather, lateStartMin: lateStartMin, skyKind: skyKind, LATE_BEFORE_MIN: LATE_BEFORE_MIN };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.variety = api; }
 })(this);

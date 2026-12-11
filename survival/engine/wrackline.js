@@ -26,6 +26,14 @@
     },
     itemWords: { mussels: ["mussels", "mussel", "shellfish"], "cooked mussels": ["cooked"], kelp: ["kelp", "seaweed"], "granola bar": ["granola", "bar"], "dry lichen": ["lichen"] },
     tide: { periodH: 12.42, highAtH: -3.2 },
+    // The start text's weather line, matched to the weather the game really starts
+    // in (variety.js, 2026-12-11): line = the sentence in start.text.
+    startSky: { line: "Rain is blowing in off the water.", rain: "Rain is blowing in off the water.", clear: "The wind comes cold off the water.", snow: "Sleet is blowing in off the water." },
+    // Start cards in this scenario's own words (no hoodie, no jeans here).
+    cardText: {
+      "FULL BOTTLE": "A half-crushed plastic bottle is jammed in a pocket of your life jacket, still full.",
+      LIGHTER: "You shake the lighter from the dry bag. It sloshes: not much left."
+    },
     start: {
       zone: "beach", known: ["beach", "logs"],
       body: { coreC: 35.8, waterShortL: 0.3, kcalDeficit: 600 },

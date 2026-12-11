@@ -84,6 +84,9 @@
       stats: { coldestC: 37, hypoMin: 0, severeAt: null, maxWaterShort: 0, thirstyAt: null, drinks: 0, kcalEaten: 0,
                wettest: 0, nightsWarm: 0, nightsCold: 0, rawCrayfish: false, untreatedDrinks: 0 },
       min: 0, n: 0, trips: 0, zone: st.zone,
+      // The clock this game started at (2026-12-11): a saved game keeps it even if
+      // the late-start rule changes (variety.js forGame opts.startAt).
+      startAt: (scenario.startHour || 0) * 60 + (scenario.startMinute || 0),
       known: st.known.slice(), visited: [st.zone],
       body: Body.newBody(st.body),
       inv: copy(st.inv), bundles: [],             // bundles: prepared tinder, by quality
@@ -252,6 +255,25 @@
     return e;
   }
 
+  // Snow on the ground (MIDWINTER, 2026-12-11; scenario.snowGround from seasons.js):
+  // walking or working in it soaks trouser legs and boots up to a limit (more in
+  // wet snow, just below freezing); sitting or lying on it without a bed under
+  // you melts it into your clothes. Not inside a shelter, not by a fire.
+  function snowSoak(g, scenario, world, activity, inShelter, extra, t) {
+    var sg = scenario.snowGround;
+    if (!sg) return;
+    extra.snowGround = true;
+    if (inShelter) return;
+    var wetSnow = World.conditions(world, g.zone, t).airC > -2 ? 1 : 0;
+    if (activity === "walk" || activity === "work") {
+      extra.soakH = sg.walkH * (activity === "work" ? 0.5 : 1) * (wetSnow ? 1.6 : 1);
+      extra.soakCap = sg.walkCap + (wetSnow ? sg.wetSnowCapAdd || 0 : 0);
+    } else if (!(extra.fireW > 0) && (extra.bed || 0) < 0.5) {
+      extra.soakH = sg.sitH * (1 - (extra.bed || 0) / 0.5) * (wetSnow ? 1.6 : 1);
+      extra.soakCap = sg.sitCap;
+    }
+  }
+
   // ---- time passing ----
   // Runs `minutes` of one activity in the current place, in pieces of up to 30
   // minutes so the fire, damp gear and illness keep up. opts: { inShelter, byFire }.
@@ -272,6 +294,7 @@
       var wall = g.projects && g.projects.walls && g.projects.walls[g.zone];
       if (wall && activity !== "walk") extra.windMult = 1 - WALL_CUT * wall;
       if (sh) extra.shelter = { clo: sh.clo, wind: sh.wind, rain: sh.rain };
+      snowSoak(g, scenario, world, activity, inShelter, extra, t);
       g.body = Body.step(g.body, World.envAt(world, g.zone, extra), gear(g, scenario), activity, dt, t);
       var w = World.conditions(world, g.zone, t);
       burnFires(g, scenario, world, t, dt);

@@ -113,8 +113,9 @@
 
   function scenarioOf(id) { return S.scenarios[id] || S.scenarios.treeline; }
   // The scenario this game plays: the base changed by its seed (variety.js,
-  // 2026-12-10); games saved before keep the base.
-  function scenarioFor(g) { var b = scenarioOf(g.scenario); return g.vary && S.variety ? S.variety.forGame(b, g.seed, { season: g.season || null }) : b; }
+  // 2026-12-10); games saved before keep the base. The game's recorded start
+  // (g.startAt, 2026-12-11) keeps its clock; saved before that = the old late-start times.
+  function scenarioFor(g) { var b = scenarioOf(g.scenario); return g.vary && S.variety ? S.variety.forGame(b, g.seed, { season: g.season || null, startAt: g.startAt, legacyLate: g.startAt == null }) : b; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   // ---- saving ----

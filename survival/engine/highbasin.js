@@ -26,6 +26,9 @@
       drainage: ["drainage", "gully", "downhill", "down the valley"], trailhead: ["trailhead", "trail head", "parking", "lot", "road"]
     },
     itemWords: { "rose hips": ["rose hips", "hips", "berries"], mirror: ["phone", "mirror"], "granola bar": ["granola", "bar"], "dry lichen": ["lichen"], boughs: ["boughs", "spruce boughs"] },
+    // The start text's weather line, matched to the weather the game really starts
+    // in (variety.js, 2026-12-11): line = the sentence in start.text.
+    startSky: { line: "The sun is warm on the rocks.", clear: "The sun is warm on the rocks.", cloud: "Low cloud hangs over the rocks.", rain: "Rain is starting to spit on the rocks.", snow: "Snow is starting to fall on the rocks." },
     start: {
       zone: "talus", known: ["talus", "lake"], walkMult: 1.15,
       body: { waterShortL: 1.0, kcalDeficit: 800 },

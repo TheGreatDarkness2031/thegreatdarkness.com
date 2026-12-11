@@ -355,6 +355,9 @@
     return function (gameMin) {
       var w = conditions(world, zoneId, gameMin), e = { airC: w.airC, windKmh: w.windKmh, rain: w.snow ? w.rain * 0.4 : w.rain, groundC: w.groundC };
       if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; });
+      // Snow on the ground (MIDWINTER): what you sit or lie on is snow, never above
+      // freezing and colder still on a cold night.
+      if (extra && extra.snowGround) e.groundC = Math.min(e.groundC, 0, 0.5 * w.airC);
       // A windbreak wall where you sit (HIGH BASIN project): less wind reaches you.
       if (extra && extra.windMult != null) e.windKmh = w.windKmh * extra.windMult;
       // Heat (HIGH SUMMER, 2026-12-10): above 24 C even a body at rest sweats to
