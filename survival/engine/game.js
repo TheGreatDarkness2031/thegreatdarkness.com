@@ -45,6 +45,7 @@
   };
   var BASE_ITEMS = copy(ITEMS);
   var CARRY_MAX = 12;
+  var WALL_CUT = 0.15;    // share of the wind each windbreak course stops
   var TINDER = ["cattail fluff", "dry grass", "inner bark", "dry needles"];
 
   // ---- fire ----
@@ -117,7 +118,7 @@
     if (z.route) return { chance: f * 0.25, why: ["outside the search area"] };
     if (z.open) { f += 0.06; why.push("in the open"); }
     if (g.zone === scenario.start.zone) { f += 0.08; why.push("near where you went missing"); }
-    if (g.signals.marker) { f += 0.06; why.push("a ground marker"); }
+    if (g.signals.marker) { f += 0.06 + 0.03 * ((g.signals.markerSize || 1) - 1); why.push((g.signals.markerSize || 1) > 1 ? "a big ground marker" : "a ground marker"); }
     if (fireAt(g, g.zone) === "burning") { f += 0.04; why.push("a fire going"); }
     if (World.frictionAt(worldOf(g, scenario), g.min, "GPS")) f *= 0.7;
     return { chance: f, why: why };
@@ -166,7 +167,8 @@
     var haze = World.frictionAt(worldOf(g, scenario), atMin, "SMOKE");
     if (smoke && haze && r < 0.5) return;
     if (smoke) return spot(g, scenario, atMin);
-    if (g.signals.marker && r < 0.3) return spot(g, scenario, atMin, (scenario.say && scenario.say.spotted_marker) || "The plane circles twice over the clearing, low, and rocks its wings. They've seen your marker.");
+    // A bigger marker (project, 2026-12-10) is seen more often: 30% / 45% / 60%.
+    if (g.signals.marker && r < 0.3 + 0.15 * ((g.signals.markerSize || 1) - 1)) return spot(g, scenario, atMin, (scenario.say && scenario.say.spotted_marker) || "The plane circles twice over the clearing, low, and rocks its wings. They've seen your marker.");
     if (z.open && fireAt(g, g.zone) === "burning" && r < 0.15) return spot(g, scenario, atMin);
   }
 
@@ -260,6 +262,9 @@
       var sh = inShelter ? shelterHere(g, scenario) : null;
       var bed = (activity === "sleep" || activity === "rest") ? Math.max(g.beds[g.zone] || 0, sh ? sh.bed || 0 : 0) : 0;
       var extra = { fireW: fireHeat(g, scenario, inShelter), bed: bed, waterMult: scenario.waterMult || 1 };
+      // Windbreak wall here (HIGH BASIN project, 2026-12-10): each course cuts the wind 15%, 60% at full height; not while walking.
+      var wall = g.projects && g.projects.walls && g.projects.walls[g.zone];
+      if (wall && activity !== "walk") extra.windMult = 1 - WALL_CUT * wall;
       if (sh) extra.shelter = { clo: sh.clo, wind: sh.wind, rain: sh.rain };
       g.body = Body.step(g.body, World.envAt(world, g.zone, extra), gear(g, scenario), activity, dt, t);
       var w = World.conditions(world, g.zone, t);

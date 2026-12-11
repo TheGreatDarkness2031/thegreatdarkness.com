@@ -143,7 +143,12 @@
     $("situation").textContent = SS.situation(game, sc);
     suggestions = SS.suggestions(game, sc);
     var grp = null;
-    $("acts").innerHTML = suggestions.map(function (s, i) {
+    // Drawn group by group (a group's slots added later, like the 2026-12-10
+    // projects, join their group); every slot keeps its own number.
+    var firstAt = {};
+    suggestions.forEach(function (s, i) { if (firstAt[s.group] == null) firstAt[s.group] = i; });
+    var order = suggestions.map(function (s, i) { return i; }).sort(function (a, b) { return (firstAt[suggestions[a].group] - firstAt[suggestions[b].group]) || (a - b); });
+    $("acts").innerHTML = order.map(function (i) { var s = suggestions[i];
       var head = s.group !== grp ? "<li class='grp'>" + esc(s.group) + "</li>" : "";
       grp = s.group;
       var rep = s.repeat && s.enabled, wt = s.wait && s.enabled;

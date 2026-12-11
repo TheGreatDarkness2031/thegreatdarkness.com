@@ -95,6 +95,46 @@
     "STOMACH ILLNESS": { hours: 24, waterLH: 0.15, kcalLH: 0, text: "Cramps fold you over. Your stomach is turning itself out; you are losing water fast." },
     "GIARDIA": { hours: 240, waterLH: 0.08, kcalLH: 60, text: "Your gut churns with foul gas and cramps that come in waves. Something you drank days ago has caught up with you." }
   };
+  // ---- projects state (older saves have none) ----
+  var WEIR_STAGES = 3, WALL_COURSES = 4, MARKER_MAX = 3, TRAP_BLOCK = 360, TRAP_HOLDS = 6, WEIR_HOLDS = 6;
+  function P(g) {
+    if (!g.projects) g.projects = { trap: null, weir: { stages: 0, zone: null, lastCheck: null }, walls: {}, caught: 0 };
+    return g.projects;
+  }
+  // Each 6-hour block the trap sat in the water since the last check: a seeded
+  // chance of 0-3 crayfish (about one); a block of flood water (creek over its banks) can
+  // wash the trap away. The trap holds a handful at most (they fight, some escape).
+  function trapCatch(g, c) {
+    // Spells already counted are remembered (doneBlock), so a check in the middle of a spell loses nothing.
+    var t = P(g).trap, n = 0, from = t.doneBlock != null ? t.doneBlock : Math.ceil(t.setAt / TRAP_BLOCK), to = Math.floor(g.min / TRAP_BLOCK);
+    for (var b = from; b < to; b++) {
+      var mid = b * TRAP_BLOCK + TRAP_BLOCK / 2, w = World.conditions(c.world, t.zone, mid);
+      if (w.creekLevel >= c.sc.creek.floodAt && World.roll(g.seed, "trapwash", b) < 0.3) { t.lost = true; return { n: 0, lost: true }; }
+      var r = World.roll(g.seed, "trap", b);
+      n += r < 0.1 ? 3 : r < 0.3 ? 2 : r < 0.6 ? 1 : 0;   // about 1 a spell
+    }
+    t.lastCheck = g.min; t.doneBlock = Math.max(from, to);
+    return { n: Math.min(n, TRAP_HOLDS), lost: false };
+  }
+  // Each low tide since the last check: a seeded chance of 1-2 small fish left in
+  // the pool; a low tide in a strong wind can knock part of the wall down (then it
+  // stops catching until rebuilt).
+  function weirCatch(g, c) {
+    var w = P(g).weir, n = 0, broken = false, t0 = Math.floor(w.lastCheck / 30) * 30 + 30, prev = World.tide(c.world, t0 - 30) < 0.3;
+    for (var t = t0; t <= g.min; t += 30) {
+      var lvl = World.tide(c.world, t), low = lvl < 0.3;
+      if (low && prev === false) {
+        var wx = World.conditions(c.world, w.zone, t);
+        if (wx.windKmh >= 35 && World.roll(g.seed, "weirstorm", t) < 0.25) { broken = true; break; }
+        var r = World.roll(g.seed, "weir", t);
+        if (r < 0.5) n += r < 0.2 ? 2 : 1;
+      }
+      prev = low;
+    }
+    if (broken) w.stages = WEIR_STAGES - 1;
+    w.lastCheck = g.min;
+    return { n: Math.min(n, WEIR_HOLDS), broken: broken };
+  }
   function rawCookable(g, c) { return Object.keys(g.inv).filter(function (k) { return g.inv[k] > 0 && c.G.ITEMS[k] && c.G.ITEMS[k].cooks; })[0] || null; }
 
   function foodList(c) {
@@ -505,6 +545,93 @@
         return "You wash the cut until it runs clean and press it closed.";
       } },
 
+    // ---- multi-day projects (owner, 2026-12-10: "build the multi-day projects") ----
+    // Time now, payoff later. All catches are seeded by the hour block or the low
+    // tide they happen in (never by when you look), so checking early or late
+    // changes nothing but how much is waiting.
+    // CRAYFISH TRAP (TREELINE): a funnel basket of thin sticks lashed with cord,
+    // set in the creek; crayfish walk in and seldom find the way out. Unbaited it
+    // catches little, but it works while you sleep.
+    { id: "build_trap", name: "Weave a crayfish trap", verbs: ["build trap", "make trap", "crayfish trap", "weave trap", "set trap", "fish trap"], minutes: 90, fine: true, scenarioOnly: "treeline",
+      need: function (g, c) {
+        var t = P(g).trap;
+        if (t && !t.lost) return "Your trap is already set in the " + c.sc.zones[t.zone].name.toLowerCase() + ".";
+        if (!res(c, "crayfish")) return "A trap needs running water with crayfish in it.";
+        if (c.w.creekHigh) return "The creek is high and brown. It would carry a trap away.";
+        if (!c.G.has(g, "kindling")) return "You need a bundle of thin, springy sticks.";
+        return ["cord", "drawstring", "shoelaces"].some(function (k) { return c.G.has(g, k); }) ? null : "You need cord to lash it.";
+      },
+      run: function (g, c) {
+        var used = ["cord", "drawstring", "shoelaces"].filter(function (k) { return c.G.has(g, k); })[0];
+        c.G.add(g, used, -1); c.G.add(g, "kindling", -1);
+        P(g).trap = { zone: g.zone, setAt: g.min, lastCheck: g.min, lost: false };
+        return "You lash thin sticks into a long basket with a funnel mouth, using your " + c.G.ITEMS[used].name + ", and weigh it down with stones in a slow run of the creek, mouth downstream. Crayfish walk in; few find the way out. Check it in half a day or so.";
+      } },
+    { id: "check_trap", name: "Check the crayfish trap", verbs: ["check trap", "empty trap", "check the trap", "lift trap"], minutes: 20, scenarioOnly: "treeline",
+      need: function (g, c) { var t = P(g).trap; if (!t) return "You haven't set a trap."; if (t.lost) return "The trap is gone."; return t.zone === g.zone ? null : "Your trap is in the " + (c.sc.zones[t.zone] ? c.sc.zones[t.zone].name.toLowerCase() : "creek") + "."; },
+      run: function (g, c) {
+        g.body.wetPct = Math.min(100, g.body.wetPct + 10);
+        var out = trapCatch(g, c);
+        if (out.lost) return "Where the trap was there is only scoured gravel. The high water took it.";
+        if (out.n) { c.G.add(g, "crayfish", out.n); P(g).caught = (P(g).caught || 0) + out.n; }
+        return (out.n ? "You lift the trap, streaming. " + plural(out.n, "crayfish is", "crayfish are") + " clicking inside. You tip them out and set it again." : "The trap is empty. You reset it and weigh it down again.") + " Cook them before you eat them.";
+      } },
+    // STONE FISH TRAP (WRACK LINE): a low curved wall of stones on the rocks at the
+    // point; as the tide drops, fish are left in the pool behind it. Built over
+    // several low tides; a storm surge can knock part of it down.
+    { id: "build_weir", name: "Build a stone fish trap", verbs: ["build weir", "fish weir", "stone trap", "build fish trap", "fish trap", "build trap"], minutes: 60, scenarioOnly: "wrackline",
+      need: function (g, c) {
+        var w = P(g).weir;
+        if (!c.zone.tidal || !res(c, "stones")) return "A fish trap goes on the rocks the tide covers and uncovers.";
+        if (w.stages >= WEIR_STAGES) return "The wall is finished. Check it at low tide.";
+        return World.tide(c.world, g.min) > 0.4 ? A_T(c, "weir_tide", "The tide is over the rocks. Wait for low water.") : null;
+      },
+      run: function (g, c) {
+        var w = P(g).weir; w.stages++; w.zone = g.zone;
+        if (w.stages >= WEIR_STAGES) { w.lastCheck = g.min; return "You set the last stones. A low curved wall now closes off a pool on the rocks: when the tide drops, whatever is inside stays inside."; }
+        return "You roll and stack stones into a low curved wall across a gully in the rocks, working fast between the waves. (" + w.stages + " of " + WEIR_STAGES + " done.)";
+      } },
+    { id: "check_weir", name: "Check the fish trap", verbs: ["check weir", "check fish trap", "check trap", "empty trap"], minutes: 30, scenarioOnly: "wrackline",
+      need: function (g, c) {
+        var w = P(g).weir;
+        if (w.stages < WEIR_STAGES) return "The stone fish trap isn't finished.";
+        if (w.zone !== g.zone) return "Your fish trap is on the rocks at the point.";
+        return World.tide(c.world, g.min) > 0.4 ? "The tide is over the trap. Wait for low water." : null;
+      },
+      run: function (g, c) {
+        g.body.wetPct = Math.min(100, g.body.wetPct + 15);
+        var out = weirCatch(g, c);
+        if (out.n) { c.G.add(g, "small fish", out.n); P(g).caught = (P(g).caught || 0) + out.n; }
+        var t = out.n ? "Behind the wall, " + plural(out.n, "small fish darts", "small fish dart") + " in the pool. You corner them against the stones and grab them." : "The pool behind the wall is empty this time.";
+        if (out.broken) t += " The surf has knocked part of the wall down; it needs rebuilding before it will hold fish again.";
+        return t + (out.n ? " Cook fish before you eat it." : "");
+      } },
+    // WINDBREAK WALL (HIGH BASIN): dry-stone courses on the windward side of your
+    // spot. Wind strips heat from you far faster than still air; behind a
+    // chest-high wall most of it goes over you.
+    { id: "build_wall", name: "Build a windbreak wall", verbs: ["build wall", "windbreak", "wind wall", "stack rocks", "rock wall", "build windbreak"], minutes: 60, scenarioOnly: "highbasin",
+      need: function (g, c) {
+        if (!res(c, "stones")) return "There's no loose rock here to build with.";
+        return (P(g).walls[g.zone] || 0) >= WALL_COURSES ? "The wall here is as high as you can build it." : null;
+      },
+      run: function (g, c) {
+        var n = P(g).walls[g.zone] = (P(g).walls[g.zone] || 0) + 1;
+        return n >= WALL_COURSES ? "You set the last course. A curved wall chest-high when you sit, on the windward side: behind it the wind goes over you."
+          : "You stack a course of flat rocks into a curve on the windward side, big ones at the bottom, gaps chinked with small stones. (" + n + " of " + WALL_COURSES + " courses.)";
+      } },
+    // BIGGER MARKER (all): a ground marker read from the air needs size and
+    // contrast; lines several metres long at the least, the longer the better.
+    { id: "enlarge_marker", name: "Make the marker bigger", verbs: ["bigger marker", "enlarge marker", "extend marker", "improve marker", "make marker bigger"], minutes: 90,
+      need: function (g) {
+        if (!g.signals.marker) return "You haven't laid out a ground marker.";
+        if (g.signals.marker !== g.zone) return "Your marker is somewhere else.";
+        return (g.signals.markerSize || 1) >= MARKER_MAX ? "It's as big as you can make it." : null;
+      },
+      run: function (g, c) {
+        var n = g.signals.markerSize = (g.signals.markerSize || 1) + 1;
+        return A_T(c, "enlarge_marker", "You drag more deadfall and stones out along the arms of the X, making each line longer and wider, and scrape the ground bare beside it for contrast.") + " (" + n + " of " + MARKER_MAX + ".)";
+      } },
+
     // ---- signals ----
     { id: "build_signal", name: "Build a signal fire", verbs: ["signal fire", "build signal fire", "build a signal fire", "smoke signal"], minutes: 60,
       need: function (g, c) { if (!c.zone.open) return "Nobody would see smoke through the trees here. You need open sky."; if (g.signals.pile === g.zone) return "Your signal fire is already built here.";
@@ -578,7 +705,7 @@
     forageActions(sc).forEach(function (d) { if (!byId[d.id]) { list.push(d); byId[d.id] = d; } });
   }
 
-  var api = { list: list, byId: byId, fireChance: fireChance, lookText: lookText, ILLS: ILLS, GIARDIA_PER_DRINK: GIARDIA_PER_DRINK, addScenario: addScenario, T: T };
+  var api = { P: P, WEIR_STAGES: WEIR_STAGES, WALL_COURSES: WALL_COURSES, MARKER_MAX: MARKER_MAX, list: list, byId: byId, fireChance: fireChance, lookText: lookText, ILLS: ILLS, GIARDIA_PER_DRINK: GIARDIA_PER_DRINK, addScenario: addScenario, T: T };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.actions = api; }
 })(this);

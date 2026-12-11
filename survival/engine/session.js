@@ -346,10 +346,18 @@
       function (g) { return g.shelters[g.zone] && g.shelters[g.zone].type === "leanto" ? "THICKEN LEAN-TO" : "LEAN-TO"; }],
     ["SIGNALS", "SIGNAL FIRE", function (g) { return g.signals.pile === g.zone ? "light_signal" : "build_signal"; },
       function (g) { return g.signals.pile === g.zone ? "LIGHT SIGNAL" : "SIGNAL FIRE"; }],
-    ["SIGNALS", "GROUND MARKER", "make_marker"], ["SIGNALS", "FLASH MIRROR", "flash_mirror"], ["SIGNALS", "WHISTLE", "blow_whistle"],
+    ["SIGNALS", "GROUND MARKER", function (g) { return g.signals.marker ? "enlarge_marker" : "make_marker"; },
+      function (g) { return g.signals.marker ? "BIGGER MARKER" + ((g.signals.markerSize || 1) > 1 ? " " + g.signals.markerSize + "/" + A.MARKER_MAX : "") : "GROUND MARKER"; }], ["SIGNALS", "FLASH MIRROR", "flash_mirror"], ["SIGNALS", "WHISTLE", "blow_whistle"],
     ["BODY", "WRAP UP", function (g) { return g.wrapped ? "unwrap" : "wrap"; }, function (g) { return g.wrapped ? "UNWRAP" : "WRAP UP"; }],
     ["BODY", "DRY BY FIRE", "dry_by_fire"], ["BODY", "CLEAN CUT", "treat_cut"], ["BODY", "REST", "rest"], ["BODY", "SLEEP", "sleep"],
-    ["BODY", "WAIT", "wait"]   // added 2026-12-08 at the end, so no other number moved
+    ["BODY", "WAIT", "wait"],   // added 2026-12-08 at the end, so no other number moved
+    // Multi-day projects (2026-12-10), at the end for the same reason. [5] = the
+    // action that says which scenario the slot belongs to.
+    ["FOOD + WATER", "CRAYFISH TRAP", function (g) { var t = g.projects && g.projects.trap; return t && !t.lost ? "check_trap" : "build_trap"; },
+      function (g) { var t = g.projects && g.projects.trap; return t && !t.lost ? "CHECK TRAP" : "CRAYFISH TRAP"; }, null, "build_trap"],
+    ["FOOD + WATER", "FISH TRAP", function (g) { var w = g.projects && g.projects.weir; return w && w.stages >= A.WEIR_STAGES ? "check_weir" : "build_weir"; },
+      function (g) { var w = g.projects && g.projects.weir; return w && w.stages >= A.WEIR_STAGES ? "CHECK FISH TRAP" : "FISH TRAP" + (w && w.stages ? " " + w.stages + "/" + A.WEIR_STAGES : ""); }, null, "build_weir"],
+    ["SHELTER", "WINDBREAK", "build_wall", function (g) { var n = g.projects && g.projects.walls && g.projects.walls[g.zone]; return "WINDBREAK" + (n ? " " + n + "/" + A.WALL_COURSES : ""); }]
   ];
   function resAnywhere(sc, key) {
     return Object.keys(sc.zones).some(function (z) { var r = sc.zones[z].res || {}; return key === "logs" ? (r.ridgepole || r.fuel >= 20) : r[key]; });
@@ -367,6 +375,8 @@
       if (sl[1] === "WRAP UP" && !(sc.start.inv || {}).blanket) return;
       if (/^(make_flake|make_drill|make_bow)$/.test(id) && !resAnywhere(sc, "chert")) return;   // no stone to knap anywhere
       if (id && !A.byId[id]) return;
+      var base = id || sl[5], bd = base && A.byId[base];
+      if (bd && bd.scenarioOnly && bd.scenarioOnly !== sc.id) return;
       out.push(sl);
     });
     return out;
@@ -493,6 +503,11 @@
       if (g.shelters[z]) bits.push(g.shelters[z].name);
       if (G.fireAt(g, z) !== "none") bits.push("FIRE");
       var p = g.piles[z]; if (p && p.fuel) bits.push(p.fuel + " WOOD");
+      var pr = g.projects;
+      if (pr && pr.trap && !pr.trap.lost && pr.trap.zone === z) bits.push("TRAP");
+      if (pr && pr.weir && pr.weir.zone === z && pr.weir.stages) bits.push("FISH TRAP" + (pr.weir.stages < A.WEIR_STAGES ? " " + pr.weir.stages + "/" + A.WEIR_STAGES : ""));
+      if (pr && pr.walls && pr.walls[z]) bits.push("WALL " + pr.walls[z] + "/" + A.WALL_COURSES);
+      if (g.signals.marker === z) bits.push("MARKER");
       return { zone: z, name: sc.zones[z].name, here: z === g.zone, minutes: t, notes: bits.join(", ") };
     });
   }
@@ -543,7 +558,9 @@
     if (st.drinks) right.push("You drank " + st.drinks + (st.drinks === 1 ? " time." : " times."));
     if (st.maxWaterShort >= 3) wrong.push("At worst you were " + st.maxWaterShort.toFixed(1) + " litres short of water.");
     if (st.hypoMin >= 60) wrong.push("You spent " + Math.round(st.hypoMin / 60) + " hours hypothermic; your coldest was " + W.tempF(st.coldestC, 1) + ".");
-    if (g.signals.marker) right.push("You marked the open ground for searchers.");
+    if (g.signals.marker) right.push((g.signals.markerSize || 1) > 1 ? "You laid out a big ground marker for searchers." : "You marked the open ground for searchers.");
+    if (g.projects && g.projects.caught) right.push("Your " + (sc.id === "wrackline" ? "stone fish trap" : "trap") + " caught " + g.projects.caught + (sc.id === "wrackline" ? " fish." : " crayfish."));
+    if (g.projects && g.projects.walls && Object.keys(g.projects.walls).some(function (z) { return g.projects.walls[z] >= A.WALL_COURSES; })) right.push("You built a windbreak wall.");
     if (g.signals.smoke.length) right.push("You put up signal smoke " + g.signals.smoke.length + (g.signals.smoke.length === 1 ? " time." : " times."));
     g.body.injuries.forEach(function (i) { wrong.push("Injury: " + i.kind.toLowerCase() + (i.healed ? " (healed)." : ".")); });
     // What came after (true to life: some things show up only later).

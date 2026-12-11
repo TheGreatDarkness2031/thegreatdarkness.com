@@ -353,6 +353,8 @@
     return function (gameMin) {
       var w = conditions(world, zoneId, gameMin), e = { airC: w.airC, windKmh: w.windKmh, rain: w.snow ? w.rain * 0.4 : w.rain, groundC: w.groundC };
       if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; });
+      // A windbreak wall where you sit (HIGH BASIN project): less wind reaches you.
+      if (extra && extra.windMult != null) e.windKmh = w.windKmh * extra.windMult;
       return e;
     };
   }

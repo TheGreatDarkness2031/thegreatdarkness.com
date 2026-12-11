@@ -103,7 +103,40 @@
         { text: "2 flat stones to heat", have: function (g) { return G.has(g, "stones", 2); }, by: "gather_stones" }
       ],
       note: function (g, sc) { return "Hot stones dropped in until the water rolls, then more to hold it at a rolling boil for " + ((sc && sc.say && sc.say.boil_time) || "a full minute") + ". Untreated water is usually the right risk in a short emergency."; } }
+,
+    // ---- multi-day projects (2026-12-10) ----
+    { id: "build_trap", title: "CRAYFISH TRAP", scenarios: ["treeline"],
+      steps: [
+        { text: "Running water with crayfish in it", have: function (g, c) { return !!res(c, "crayfish"); } },
+        { text: "A bundle of thin, springy sticks (kindling)", have: function (g) { return G.has(g, "kindling"); }, by: "gather_kindling" },
+        { text: "Cord: bark cord, a drawstring or shoelaces", have: function (g) { return ["cord", "drawstring", "shoelaces"].some(function (k) { return G.has(g, k); }); }, by: "make_cord" }
+      ],
+      note: function (g, sc) { var p = A().P(g), t = p.trap;
+        return "About 1.5 hours to weave. It fishes while you sleep: check it every half day or so (6-hour spells, a few crayfish at best; it holds 6). Flood water can take it. Cook the catch." +
+          (t && !t.lost ? " SET in the " + sc.zones[t.zone].name.toLowerCase() + "." : t && t.lost ? " LOST to high water." : "") + (p.caught ? " Caught so far: " + p.caught + "." : ""); } },
+    { id: "build_weir", title: "STONE FISH TRAP", scenarios: ["wrackline"],
+      steps: [
+        { text: "Rocks the tide covers and uncovers", have: function (g, c) { return !!(c.zone.tidal && res(c, "stones")); } },
+        { text: "Low tide", have: function (g, c) { return World().tide(c.world, g.min) <= 0.4; } }
+      ],
+      note: function (g) { var p = A().P(g), w = p.weir;
+        return "A low curved wall of stones across a gully: when the tide drops, fish are left in the pool behind it. " + A().WEIR_STAGES + " sessions of about an hour at low tide; then check it at each low tide. Storm surf can knock part of it down. Cook the catch." +
+          " BUILT: " + w.stages + " of " + A().WEIR_STAGES + "." + (p.caught ? " Caught so far: " + p.caught + "." : ""); } },
+    { id: "build_wall", title: "WINDBREAK WALL", scenarios: ["highbasin"],
+      steps: [
+        { text: "Loose flat rock here", have: function (g, c) { return !!res(c, "stones"); } }
+      ],
+      note: function (g) { var n = A().P(g).walls[g.zone] || 0;
+        return "Courses of stacked rock on the windward side of where you sit, about an hour each. Each course stops about 15% of the wind, 60% at full height (" + A().WALL_COURSES + " courses). Wind pulls heat out of you far faster than still air. HERE: " + n + " of " + A().WALL_COURSES + "."; } },
+    { id: "enlarge_marker", title: "BIGGER GROUND MARKER",
+      steps: [
+        { text: "A ground marker laid out", have: function (g) { return !!g.signals.marker; }, by: "make_marker" },
+        { text: "At the marker", have: function (g) { return g.signals.marker === g.zone; } }
+      ],
+      note: function (g) { return "About 1.5 hours a time. Longer, wider lines with bare ground beside them are seen far more often from the air. SIZE: " + (g.signals.marker ? (g.signals.markerSize || 1) : 0) + " of " + A().MARKER_MAX + "."; } }
   ];
+  function A() { return node ? require("./actions.js") : S.actions; }
+  function World() { return node ? require("./world.js") : S.world; }
   var byTarget = {};
   RECIPES.forEach(function (r) { byTarget[r.id] = r; });
 

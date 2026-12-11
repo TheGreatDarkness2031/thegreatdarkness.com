@@ -47,7 +47,14 @@
                  risk: [{ kind: "PSP", chance: 0.04 }, { kind: "STOMACH ILLNESS", chance: 0.12, from: 6, to: 24 }] },
       "cooked mussels": { name: "cooked mussel", weight: 0.03, kcal: 20, eatAll: true, eatText: "You eat the steamed mussels. They taste like the sea.",
                  risk: [{ kind: "PSP", chance: 0.04 }] },
-      kelp: { name: "frond of bull kelp", weight: 0.2, kcal: 25 }
+      kelp: { name: "frond of bull kelp", weight: 0.2, kcal: 25 },
+      // From the stone fish trap (project, 2026-12-10). Marine fish can carry
+      // parasites (Anisakis) that cooking kills: raw is a risk, cooked is not.
+      "small fish": { name: "small rockfish", weight: 0.2, kcal: 120, cooks: "cooked fish",
+                 cookText: "You gut the fish with a sharp stone and roast them on a flat rock at the edge of the coals.",
+                 eatText: "You eat the fish raw, picking around the bones.",
+                 risk: [{ kind: "STOMACH ILLNESS", chance: 0.15, from: 6, to: 24 }] },
+      "cooked fish": { name: "roasted rockfish", weight: 0.2, kcal: 120, eatText: "You eat the roasted fish, flaking it off the bones." }
     },
     shelters: {
       debris:   { name: "DEBRIS HUT", clo: 2.0, wind: 0.95, rain: 0.9, bed: 0.8 },
