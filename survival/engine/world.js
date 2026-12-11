@@ -41,7 +41,7 @@
   // Cached per seed.
   var frameCache = {};
   function frames(world) {
-    var sc = world.scenario, key = sc.id + "|" + world.seed;
+    var sc = world.scenario, key = (sc.cacheKey || sc.id) + "|" + world.seed;
     if (frameCache[key]) return frameCache[key];
     var k = sc.weather.slice(), gen = sc.generated, last = k[k.length - 1];
     var base = last[0], day = 0, lastFront = -9, cool = 0;
@@ -105,7 +105,7 @@
   var creekCache = {};
   var CREEK_STEP_MIN = 15;
   function creekLevel(world, gameMin) {
-    var sc = world.scenario, key = sc.id + "|" + world.seed;
+    var sc = world.scenario, key = (sc.cacheKey || sc.id) + "|" + world.seed;
     var arr = creekCache[key];
     if (!arr) {
       arr = [0];

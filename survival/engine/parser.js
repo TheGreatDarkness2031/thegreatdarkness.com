@@ -160,17 +160,12 @@
 
   // Grouped lists for HELP.
   var HELP = [
+    "NEW THINGS you can do appear as you notice them: look around and explore. You can also type what you want to try, in plain words.",
     "MOVING: look around, explore, go to <place> (or just the place's name)",
-    "GATHERING: gather wood / kindling / tinder / leaves, cut boughs, collect pitch / stones / acorns, look for chert, catch crayfish, dig cattail roots, take / drop <thing>",
     "REPEATING: add x3 or 'until dark' to any gathering (gather wood x4). It stops early if something happens.",
-    "PROJECTS: FIELD NOTES lists what each one needs. Ask for a project and anything missing that you can do right where you are is done first.",
-    "FIRE: knap a flake, make cord, make a fire drill, make a bow, prepare tinder, start a fire, feed / bank the fire, burn a bowl",
-    "WATER AND FOOD: drink, fill the bowl, boil water, eat, cook",
-    "SHELTER: make a bed of leaves, build a debris hut, build a lean-to, thicken the shelter",
-    "BODY: wrap up in the blanket, rest <time>, sleep <hours>, dry off by the fire, clean the cut",
+    "PROJECTS: FIELD NOTES lists what the projects you have thought of need. Ask for one and anything missing that you can do right where you are is done first.",
     "WAITING: wait (until something needs you, up to 12 hours), wait 1 hour, wait 3 hours, wait until dark. Your standing orders run while you wait; it stops for anything that needs a choice and says why.",
     "ORDERS: standing orders (keep the fire fed, gather wood when low, drink when thirsty, blanket by temperature, take cover from rain) run while you wait and while you are away. Set them under ORDERS, or type: order wood off.",
-    "SIGNALS: build a signal fire, light the signal fire, make a ground marker, flash a mirror, blow a whistle",
     "SCREENS: orders, inventory, map, journal, status, help"
   ];
 

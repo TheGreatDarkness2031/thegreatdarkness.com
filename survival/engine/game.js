@@ -97,11 +97,17 @@
       friction: [],                               // real-world events, as world changes (frictions.js)
       pending: [],                                // illnesses not started yet
       signals: { marker: false, pile: null, smoke: [] },
-      flags: {}, over: null, journal: []
+      flags: {}, over: null, journal: [],
+      found: []                                   // menu actions noticed so far (session.js), in order
     };
     (st.injuries || []).forEach(function (i) { g.body.injuries.push({ kind: i.kind, atMin: 0, cleaned: true, healMin: i.hours * 60 }); });
     if (st.wetPct) g.body.wetPct = st.wetPct;
-    log(g, st.text || "You wake in leaf litter at the edge of a clearing. Your head aches and you are thirsty. You don't know where you are.");
+    // An illness already coming on (variety.js situation): from actions.js ILLS.
+    (st.pending || []).forEach(function (p) {
+      var A = node ? require("./actions.js") : S.actions, I = A && A.ILLS && A.ILLS[p.kind];
+      if (I) g.pending.push({ kind: p.kind, onsetMin: p.onsetMin, hours: I.hours, waterLH: I.waterLH, kcalLH: I.kcalLH, why: p.why, text: I.text });
+    });
+    log(g, (st.text || "You wake in leaf litter at the edge of a clearing. Your head aches and you are thirsty. You don't know where you are.") + " You don't know this place yet.");
     return g;
   }
 
@@ -469,6 +475,8 @@
     g.n++;
     if (text) log(g, text);
     if (g.over && g.over.result === "DEAD" && !g.over.logged) { g.over.logged = true; log(g, deathText(g.over.cause)); }
+    // The menu learns what you have noticed (session.js discover; set there).
+    if (api.afterAction && !g.over) api.afterAction(g, scenario, id, arg);
     return { ok: true, text: text, minutes: g.min - before, journal: g.journal.slice(logFrom), over: g.over };
   }
 

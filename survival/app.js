@@ -66,6 +66,9 @@
   }
 
   function scenarioOf(id) { return S.scenarios[id] || S.scenarios.treeline; }
+  // The scenario this game plays: the base changed by its seed (variety.js,
+  // 2026-12-10); games saved before keep the base.
+  function scenarioFor(g) { var b = scenarioOf(g.scenario); return g.vary && S.variety ? S.variety.forGame(b, g.seed, { season: g.season || null }) : b; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   // ---- saving ----
@@ -137,8 +140,10 @@
       return;
     }
     abandonArmed = false;
-    sc = scenarioOf(scenarioId);
-    game = G.newGame(sc, W.newSeed(), level);
+    var seed = W.newSeed();
+    sc = S.variety ? S.variety.forGame(scenarioOf(scenarioId), seed) : scenarioOf(scenarioId);
+    game = G.newGame(sc, seed, level);
+    game.vary = S.variety ? 1 : 0;
     game.flags.signalsAt = Date.now() - S.frictions.MIN_REAL_GAP_MS + 30 * 60 * 1000;   // first look half an hour in
     game.flags.signalsMin = 0;
     save();
@@ -342,7 +347,7 @@
   function catchUp() {
     var saved = load();
     if (!saved || saved.game.over) return null;
-    game = saved.game; sc = scenarioOf(game.scenario);
+    game = saved.game; sc = scenarioFor(game);
     var r = SS.applyAway(game, sc, saved.savedAt, Date.now());
     useSignals();
     save();
@@ -391,6 +396,6 @@
   setInterval(function () { fetchSignals(useSignals); }, S.frictions ? S.frictions.MIN_REAL_GAP_MS / 3 : 3600000);
   var saved = load();
   if (saved && !saved.game.over) { var r = catchUp(); play(r); }
-  else if (saved && saved.game.over) { game = saved.game; sc = scenarioOf(game.scenario); titleScreen(); }
+  else if (saved && saved.game.over) { game = saved.game; sc = scenarioFor(game); titleScreen(); }
   else titleScreen();
 })();

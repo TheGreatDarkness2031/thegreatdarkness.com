@@ -381,7 +381,82 @@
     });
     return out;
   }
+  // ---- the menu (owner, 2026-12-10) ----
+  // Fixed numbers only for the basics that never change; every other action
+  // appears once you have noticed it (a look or an exploration that shows it,
+  // or the first time you could do it) and then stays, in the order found,
+  // looking the same everywhere: never dimmed or lit by place (that would tell
+  // you where to use it). Using it in the wrong place just says why, no time.
+  // Typed commands still work for anything you think of. Games saved before
+  // this (no g.found) keep the whole list.
+  var BASICS = ["LOOK AROUND", "EXPLORE", "DRINK", "EAT", "START FIRE", "REST", "SLEEP", "WAIT"];
+  function isBasic(sl) { return BASICS.indexOf(sl[1]) >= 0; }
+  function slotId(g, sl) { return typeof sl[2] === "function" ? sl[2](g) : sl[2]; }
+  // Every action id a slot can stand for (paired slots), for typed commands and notes.
+  var PAIRS = { "START FIRE": ["light_fire", "feed_fire"], "DEBRIS HUT": ["build_hut", "improve_hut"], "LEAN-TO": ["build_leanto", "improve_hut"],
+    "SIGNAL FIRE": ["build_signal", "light_signal"], "GROUND MARKER": ["make_marker", "enlarge_marker"], "WRAP UP": ["wrap", "unwrap"],
+    "CRAYFISH TRAP": ["build_trap", "check_trap"], "FISH TRAP": ["build_weir", "check_weir"] };
+  function slotIds(sl) { return PAIRS[sl[1]] || (typeof sl[2] === "string" ? [sl[2]] : []); }
+  // Could it be done here and now (the old lit test; recipes count their steps)?
+  function okHere(g, sc, sl, chain) {
+    var R = node ? require("./recipes.js") : root.SURVIVAL.recipes, id = slotId(g, sl), key = sl[4] || SEES[id];
+    if (key && !resHere(sc, g.zone, key)) return false;
+    if (!A.byId[id]) return false;
+    return !G.blocked(g, sc, id) || !!(chain && R && R.byTarget[id] && R.feasible(g, sc, id, 0));
+  }
+  function noticeSlot(g, sl) {
+    if (g.found.indexOf(sl[1]) >= 0) return false;
+    g.found.push(sl[1]);
+    g.foundIds = (g.foundIds || []).concat(slotIds(sl).filter(function (x) { return (g.foundIds || []).indexOf(x) < 0; }));
+    return true;
+  }
+  // how: "look" (a look or exploration: everything this place offers, at
+  // least one new thing the first time you look at a place), "did" (an action
+  // you just did, typed or not), or any other action (what you can now do
+  // with what you have; gathering is only ever noticed by looking).
+  function discover(g, sc, how, id) {
+    if (!g.found || g.over) return [];
+    var added = [], slots = slotsFor(sc).filter(function (sl) { return !isBasic(sl) && g.found.indexOf(sl[1]) < 0; });
+    if (!slots.length) return added;
+    if (id) slots.forEach(function (sl) { if (slotIds(sl).indexOf(id) >= 0 || slotId(g, sl) === id) { if (noticeSlot(g, sl)) added.push(sl[1]); } });
+    var look = how === "look";
+    // Without a look, only what you can do with what you have: judged as if
+    // this place offered nothing (its resources are noticed by looking).
+    var bare = look ? sc : Object.assign({}, sc, { zones: Object.assign({}, sc.zones) });
+    if (!look) { bare.zones[g.zone] = Object.assign({}, sc.zones[g.zone], { res: {}, has: [] }); delete bare.zones[g.zone].overhang; }
+    slots.forEach(function (sl) {
+      if (g.found.indexOf(sl[1]) >= 0) return;
+      var gathering = !!(sl[4] || SEES[slotId(g, sl)]);
+      if (gathering && !look) return;
+      if (okHere(g, bare, sl, look)) { if (noticeSlot(g, sl)) added.push(sl[1]); }
+    });
+    if (look) {
+      g.looked = g.looked || [];
+      if (g.looked.indexOf(g.zone) < 0) {
+        g.looked.push(g.zone);
+        // The first look at a place always gives you at least one new idea.
+        if (!added.length) { var next = slots.filter(function (sl) { return g.found.indexOf(sl[1]) < 0; })[0]; if (next && noticeSlot(g, next)) added.push(next[1]); }
+      }
+    }
+    return added;
+  }
+  G.afterAction = function (g, sc, id) { discover(g, sc, id === "look" || id === "explore" ? "look" : "after", id); };
+
+  // The menu: the basics (fixed numbers), then what you have found. Each entry:
+  // { n, id, label, group, minutes, enabled (always true now), ... }.
   function suggestions(g, sc) {
+    if (g.over) return [];
+    if (!g.found) return catalog(g, sc);
+    var all = catalog(g, sc), byLabel = {};
+    slotsFor(sc).forEach(function (sl, i) { byLabel[sl[1]] = all[i]; });
+    var list = BASICS.map(function (b) { return byLabel[b]; }).filter(Boolean).map(function (x) { return Object.assign({}, x, { group: "BASICS" }); })
+      .concat(g.found.map(function (lb) { return byLabel[lb]; }).filter(Boolean).map(function (x) { return Object.assign({}, x, { group: "FOUND" }); }));
+    return list.map(function (x, i) { x.n = i + 1; x.enabled = true; return x; });
+  }
+
+  // The whole catalogue for this scenario with what could be done now (the
+  // menu before 2026-12-10; still used for discovery and by old saves).
+  function catalog(g, sc) {
     if (g.over) return [];
     var R = node ? require("./recipes.js") : root.SURVIVAL.recipes, dl = K.daylight(sc, g.min);
     return slotsFor(sc).map(function (sl, i) {
@@ -604,7 +679,7 @@
   function setOrder(g, order) { if (ORDERS[order] && g.order !== order) { g.order = order; g.actions.push(["~order", order]); } }
 
   var api = { ORDERS: ORDERS, replay: replay, replayOnto: replayOnto, setOrder: setOrder, runAway: runAway, applyAway: applyAway, searchLine: searchLine, situation: situation, estimate: estimate,
-              suggestions: suggestions, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, dayBar: dayBar, endsAfterDark: endsAfterDark, orderNote: orderNote, reflexes: reflexes,
+              suggestions: suggestions, catalog: catalog, discover: discover, BASICS: BASICS, places: places, slotsFor: slotsFor, GROUPS: GROUPS, repeat: repeat, lightLine: lightLine, dayBar: dayBar, endsAfterDark: endsAfterDark, orderNote: orderNote, reflexes: reflexes,
               STANDING: STANDING, standingFor: standingFor, ordersOf: ordersOf, setStanding: setStanding, standing: standing, wait: wait, WAIT_CAP: WAIT_CAP, inventory: inventory, map: map, epilogue: epilogue, score: score };
   if (node) module.exports = api;
   else { root.SURVIVAL = root.SURVIVAL || {}; root.SURVIVAL.session = api; }

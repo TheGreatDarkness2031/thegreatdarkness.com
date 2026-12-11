@@ -147,7 +147,8 @@
   // The panel: every project with each step ticked or not.
   function notes(g, sc) {
     var c = ctxOf(g, sc);
-    return RECIPES.filter(function (r) { return !r.scenarios || r.scenarios.indexOf(sc.id) >= 0; }).map(function (r) {
+    // Only projects you have thought of (the menu has found them, 2026-12-10); old saves: all.
+    return RECIPES.filter(function (r) { return (!r.scenarios || r.scenarios.indexOf(sc.id) >= 0) && (!g.found || (g.foundIds || []).indexOf(r.id) >= 0); }).map(function (r) {
       return { id: r.id, title: (r.title2 && r.title2(sc)) || r.title, note: (typeof r.note === "function" ? r.note(g, sc) : r.note) || "",
         steps: r.steps.map(function (s) { return { text: textOf(s, g, sc), have: !!s.have(g, c), optional: !!s.optional }; }) };
     });
