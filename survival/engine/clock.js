@@ -31,7 +31,7 @@
   // Calendar date for the epilogue: "26 OCT".
   function dateLabel(scenario, gameMin) {
     var p = parts(scenario, gameMin);
-    var d = new Date(Date.UTC(scenario.year || 2026, scenario.month || 9, (scenario.day || 24) + p.day - 1));
+    var d = new Date(Date.UTC(scenario.year || 2026, scenario.month != null ? scenario.month : 9, (scenario.day || 24) + p.day - 1));
     return pad(d.getUTCDate()) + " " + MONTHS[d.getUTCMonth()];
   }
 

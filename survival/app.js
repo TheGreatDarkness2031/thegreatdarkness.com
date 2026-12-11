@@ -7,6 +7,9 @@
   var SAVE_KEY = "survival.save.v1", BEST_KEY = "survival.best.v1", DAILY_KEY = "survival.daily.v1", D = S.daily;
   var $ = function (id) { return document.getElementById(id); };
   var game = null, sc = null, suggestions = [], places = [], abandonArmed = false, playStartedAt = Date.now(), feedMark = 0;
+  // Season (seasons.js, 2026-12-10): "" = the scenario's own autumn.
+  var SEASON_KEY = "survival.season.v1", SEASON_NAMES = { "": "AUTUMN", midwinter: "MIDWINTER", summer: "HIGH SUMMER" };
+  var season = (function () { try { var v = localStorage.getItem(SEASON_KEY) || ""; return SEASON_NAMES[v] ? v : ""; } catch (e) { return ""; } })();
   var SCEN_KEY = "survival.scenario.v1", ORDER = ["treeline", "highbasin", "wrackline"];
   var picked = (function () { try { var v = localStorage.getItem(SCEN_KEY); return ORDER.indexOf(v) >= 0 ? v : "treeline"; } catch (e) { return "treeline"; } })();
   var TREELINE_INTRO = "You wake in leaf litter at the edge of a clearing in a hardwood forest, late October. A T-shirt, a hoodie, jeans, sneakers, a wool blanket. Nothing in your pockets. Someone will report you missing. Stay alive until they find you, or find your own way out.";
@@ -150,7 +153,7 @@
     var p = D.pick(), base = scenarioOf(p.scenario), mine = dailyMine(), done = mine && mine.day === p.day;
     if (done && mine.points == null && game && game.daily === p.day && game.over) { mine.points = SS.epilogue(game, sc).score; setDailyMine(mine); }
     $("dailyPanel").hidden = false;
-    $("dailyInfo").textContent = base.name + " // STANDARD // THE SAME GAME FOR EVERYONE TODAY (UTC). ONE TRY.";
+    $("dailyInfo").textContent = base.name + (p.season ? " // " + SEASON_NAMES[p.season] : "") + " // STANDARD // THE SAME GAME FOR EVERYONE TODAY (UTC). ONE TRY.";
     $("dailyBtn").hidden = !!done;
     $("dailyNote").textContent = done ? (mine.points != null ? "YOUR TRY TODAY: " + mine.points + "." : "YOUR TRY TODAY IS UNDER WAY.") + " A NEW ONE AT 00:00 UTC." : "";
     readBoard(p.day, $("dailyBoard"));
@@ -222,7 +225,16 @@
       sbox.appendChild(b);
     });
     var sc1 = scenarioOf(picked), box = $("levels");
-    $("scenTitle").textContent = "SCENARIO " + (sc1.number || 1) + " // " + sc1.name;
+    if (season && S.variety) sc1 = S.variety.forGame(sc1, 1, { season: season });   // the season's intro and date
+    var sbx = $("seasons"); sbx.innerHTML = "";
+    Object.keys(SEASON_NAMES).forEach(function (k) {
+      var b = document.createElement("button");
+      b.textContent = SEASON_NAMES[k];
+      b.setAttribute("aria-pressed", k === season ? "true" : "false");
+      b.addEventListener("click", function () { season = k; try { localStorage.setItem(SEASON_KEY, k); } catch (e) { /* ignore */ } abandonArmed = false; titleScreen(); });
+      sbx.appendChild(b);
+    });
+    $("scenTitle").textContent = "SCENARIO " + (sc1.number || 1) + " // " + sc1.name + (sc1.seasonName ? " // " + sc1.seasonName : "");
     $("scenIntro").textContent = (sc1.intro || TREELINE_INTRO) + (sc1.intro ? " Someone will report you missing. Stay alive until they find you, or find your own way out." : "");
     box.innerHTML = "";
     Object.keys(sc1.levels).forEach(function (k) {
@@ -249,9 +261,10 @@
     }
     abandonArmed = false;
     var seed = W.newSeed();
-    sc = S.variety ? S.variety.forGame(scenarioOf(scenarioId), seed) : scenarioOf(scenarioId);
+    sc = S.variety ? S.variety.forGame(scenarioOf(scenarioId), seed, { season: season || null }) : scenarioOf(scenarioId);
     game = G.newGame(sc, seed, level);
     game.vary = S.variety ? 1 : 0;
+    game.season = S.variety && season ? season : null;
     game.flags.signalsAt = Date.now() - S.frictions.MIN_REAL_GAP_MS + 30 * 60 * 1000;   // first look half an hour in
     game.flags.signalsMin = 0;
     save();

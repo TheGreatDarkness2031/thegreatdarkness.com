@@ -183,7 +183,8 @@
       run: function (g, c, arg, r) {
         var unknown = c.sc.links.filter(function (l) { return (l[0] === g.zone && g.known.indexOf(l[1]) < 0) || (l[1] === g.zone && g.known.indexOf(l[0]) < 0); })
           .map(function (l) { return l[0] === g.zone ? l[1] : l[0]; });
-        if (r("find") > (c.w.dark ? 0.3 : 0.75)) return "You circle out and back but find nothing new" + (c.w.dark ? " in the dark." : ".");
+        // (What you heard on the way may already have been the last place left, 2026-12-10.)
+        if (!unknown.length || r("find") > (c.w.dark ? 0.3 : 0.75)) return "You circle out and back but find nothing new" + (c.w.dark ? " in the dark." : ".");
         var id = unknown[Math.floor(r("pick") * unknown.length)];
         g.known.push(id);
         return "Working outward, you find the " + c.sc.zones[id].name.toLowerCase() + ". You could find your way back to it.";

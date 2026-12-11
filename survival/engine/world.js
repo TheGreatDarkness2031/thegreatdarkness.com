@@ -355,6 +355,9 @@
       if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; });
       // A windbreak wall where you sit (HIGH BASIN project): less wind reaches you.
       if (extra && extra.windMult != null) e.windKmh = w.windKmh * extra.windMult;
+      // Heat (HIGH SUMMER, 2026-12-10): above 24 C even a body at rest sweats to
+      // stay cool, more in sun and humid air: about 12% more water lost per degree (32 C: ~2x).
+      if (w.airC > 24) e.waterMult = (e.waterMult || 1) * (1 + (w.airC - 24) * 0.12);
       return e;
     };
   }

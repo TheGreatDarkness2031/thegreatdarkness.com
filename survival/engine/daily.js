@@ -20,10 +20,13 @@
     return (h % 2147483646) + 1;
   }
 
+  // Seasons in the daily game: two days in seven (2026-12-10); 7 and 3 share no
+  // factor, so every scenario meets every season.
+  var SEASON_DAYS = [null, null, "midwinter", null, null, "summer", null];
   // The day's game: scenarios take turns, so a week shows all three.
   function pick(day) {
     day = day || dayOf();
-    return { day: day, scenario: ORDER[((dayNumber(day) % ORDER.length) + ORDER.length) % ORDER.length], seed: seedOf(day), level: "standard", season: null };
+    return { day: day, scenario: ORDER[((dayNumber(day) % ORDER.length) + ORDER.length) % ORDER.length], seed: seedOf(day), level: "standard", season: SEASON_DAYS[((dayNumber(day) % 7) + 7) % 7] };
   }
 
   // What the board stores, and back.
