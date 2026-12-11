@@ -164,9 +164,27 @@
         for (var i = 0; i < trip.path.length - 1 && !g.over; i++) {
           var leg = World.travel(G.worldOf(g, c.sc), trip.path[i], trip.path[i + 1], g.min, { timeMult: G.effects(g).walkMult });
           if (leg.blocked) { notes.push("The water has come in over the rocks; you turn back."); break; }
+          // WALK-OUT (2026-12-10): on rough ground the way can be lost (odds from
+          // the light and weather as you set off); you burn an hour or more and
+          // end up back where the leg started.
+          var lk = World.linkOf(c.sc, trip.path[i], trip.path[i + 1]), lostP = 0;
+          if (lk && lk[3] && lk[3].rough) {
+            var cw = World.conditions(G.worldOf(g, c.sc), trip.path[i], g.min);
+            lostP = 0.2 + 0.35 * (1 - cw.light) + (cw.rain >= 0.3 || cw.snow ? 0.15 : 0);
+          }
           G.advance(g, c.sc, leg.minutes, "walk");
           if (g.over) break;
+          if (lostP) {
+            if (World.roll(g.seed, "lost", tripNo, i) < lostP) {
+              G.advance(g, c.sc, Math.round(90 + 150 * World.roll(g.seed, "lostfor", tripNo, i)), "walk");
+              if (g.over) break;
+              notes.push(T(c, "lost_way", cw.dark ? "In the dark you lose the line completely. Hours later you stumble back to where you started." : "The way gives out in blowdown and side gullies. After a long time casting about, you are back where you started."));
+              break;
+            }
+          }
           g.zone = trip.path[i + 1];
+          // Crossings and wading on the way out soak you to this point.
+          if (lk && lk[3] && lk[3].wet && g.body.wetPct < lk[3].wet) { g.body.wetPct = lk[3].wet; notes.push(T(c, "route_wet", "The way crosses the water again and again. You are wet to the thighs.")); }
           if (g.visited.indexOf(g.zone) < 0) g.visited.push(g.zone);
           if (g.known.indexOf(g.zone) < 0) g.known.push(g.zone);
           if (leg.legs[0].wade) { g.body.wetPct = Math.max(g.body.wetPct, 60); notes.push("You wade thigh-deep through cold floodwater."); }
@@ -179,6 +197,7 @@
             notes.push(injure(g, "BLISTERED FEET", "Wet socks are rubbing your heels raw.").trim());
         }
         if (g.over) return null;
+        if (c.sc.zones[g.zone].exit) { c.G.walkedOut(g, c.sc); return null; }
         return "You reach the " + c.sc.zones[g.zone].name.toLowerCase().replace(/^the /, "") + " (" + (g.min - startMin) + " min" + (trip.darkLegs ? ", in the dark" : "") + ")." + (notes.length ? " " + notes.filter(Boolean).join(" ") : "");
       } },
 

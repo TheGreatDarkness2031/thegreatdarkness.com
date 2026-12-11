@@ -295,7 +295,7 @@
       if (!w.dark && prev.dark) out.push({ atMin: t, id: "DAWN", text: "Grey light in the east." });
       if (w.frost && !prev.frost) out.push({ atMin: t, id: "FROST", text: "Frost is forming on the grass." });
       if (sc.tide && sc.zones[zoneId].tidal && w.tide >= 0.6 && prev.tide < 0.6) out.push({ atMin: t, id: "TIDE_RISING", text: "The sea is coming back in around the rocks. The way back to shore will be under water soon." });
-      if (sc.tide && w.tide < 0.45 && prev.tide >= 0.45 && sc.links.some(function (l) { return l[3] && l[3].tidal && (l[0] === zoneId || l[1] === zoneId); })) out.push({ atMin: t, id: "TIDE_LOW", text: "The tide is going out. Rocks and weed are showing at the point." });
+      if (sc.tide && w.tide < 0.45 && prev.tide >= 0.45 && sc.links.some(function (l) { return l[3] && l[3].tidal && (l[0] === zoneId || l[1] === zoneId); })) out.push({ atMin: t, id: "TIDE_LOW", text: sc.zones[zoneId].route ? "The tide is going out. The rocks around the foot of the headland are starting to show." : "The tide is going out. Rocks and weed are showing at the point." });
       if (w.creekLevel >= sc.creek.floodAt && prev.creekLevel < sc.creek.floodAt)
         out.push({ atMin: t, id: "FLOOD", text: zoneId === "bottomland" || zoneId === "creek"
           ? "The creek is over its banks. Water is spreading across the bottomland."

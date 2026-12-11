@@ -114,6 +114,7 @@
   function findability(g, scenario) {
     var z = scenario.zones[g.zone], f = 0.04, why = [];
     if (g.flags.whistleAt != null && g.min - g.flags.whistleAt <= 60) { f += 0.12; why.push("whistle blasts"); }
+    if (z.route) return { chance: f * 0.25, why: ["outside the search area"] };
     if (z.open) { f += 0.06; why.push("in the open"); }
     if (g.zone === scenario.start.zone) { f += 0.08; why.push("near where you went missing"); }
     if (g.signals.marker) { f += 0.06; why.push("a ground marker"); }
@@ -132,13 +133,21 @@
     }
     var mid = L.searchH + (L.rescueH - L.searchH) / 2;
     if (rescueAt === null && hour >= mid && World.roll(g.seed, "found", hour) < findability(g, scenario).chance) { rescueAt = t; how = "GROUND SEARCH"; }
-    if (rescueAt === null && hour >= L.rescueH) { rescueAt = t; how = "GROUND SEARCH"; }
+    // Outside the search area the teams only get to you a day later.
+    if (rescueAt === null && hour >= L.rescueH + (scenario.zones[g.zone].route ? 24 : 0)) { rescueAt = t; how = "GROUND SEARCH"; }
     if (rescueAt === null) return;
     g.min = rescueAt;
     g.over = { result: "RESCUED", how: how, atMin: rescueAt };
     log(g, how === "SPOTTED"
       ? "The thud of rotor blades, then orange jackets coming through the trees, calling your name. They saw your smoke."
       : "A voice, then another, calling your name. Two people in orange vests push through the brush and stop when they see you. \"We've got you.\"", rescueAt);
+  }
+
+  // WALK-OUT (2026-12-10): reaching the road/trailhead ends the game.
+  function walkedOut(g, scenario) {
+    if (g.over) return;
+    g.over = { result: "RESCUED", how: "WALKED OUT", atMin: g.min };
+    log(g, (scenario.say && scenario.say.walked_out) || "Gravel under your feet. A road. You follow it until a pickup slows, stops, and the driver leans across to open the door.", g.min);
   }
 
   function spot(g, scenario, atMin, text) {
@@ -152,6 +161,7 @@
     g.flags.planes = (g.flags.planes || []).concat([atMin]);
     var smoke = g.signals.smoke.some(function (s) { return s <= atMin && atMin - s <= 40; });
     var z = scenario.zones[g.zone];
+    if (z.route) return;   // outside the search area: they are looking elsewhere
     var r = World.roll(g.seed, "pass", atMin);
     var haze = World.frictionAt(worldOf(g, scenario), atMin, "SMOKE");
     if (smoke && haze && r < 0.5) return;
@@ -518,7 +528,7 @@
 
   function fmtH(m) { m = Math.ceil(m / 15) * 15; return m >= 60 ? Math.floor(m / 60) + " H" + (m % 60 ? " " + m % 60 : "") : m + " MIN"; }
 
-  var api = {
+  var api = { walkedOut: walkedOut,
     ITEMS: ITEMS, LIGHT_SAY: LIGHT_SAY, INFECT: INFECT, woodMin: woodMin, woodWords: woodWords, CARRY_MAX: CARRY_MAX, TINDER: TINDER, FIRE: FIRE,
     newGame: newGame, registerScenario: registerScenario, perform: perform, blocked: blocked, trend: trend, ctx: ctx, advance: advance, levelOf: levelOf, findability: findability, spot: spot, deathText: deathText, available: available, status: status,
     effects: effects, fireAt: fireAt, fireBurning: fireBurning, shelterHere: shelterHere, fireHeat: fireHeat,

@@ -23,7 +23,9 @@
     creek: ["creek", "stream", "brook", "river"],
     ridge: ["ridge", "hill", "hilltop", "overhang", "rocks", "cliff"],
     pine: ["pine", "pines", "pine stand", "conifers"],
-    bottomland: ["bottomland", "bottom", "marsh", "swamp", "cattails", "wetland"]
+    bottomland: ["bottomland", "bottom", "marsh", "swamp", "cattails", "wetland"],
+    gorge: ["lower creek", "downstream", "down the creek"],
+    road: ["road", "logging road", "the road"]
   };
   var ITEM_WORDS = {
     fuel: ["wood", "firewood", "branches", "armload"], log: ["log", "logs"], leaves: ["leaves"], boughs: ["boughs"],

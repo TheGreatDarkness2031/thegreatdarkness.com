@@ -241,7 +241,7 @@
   var FEEL = { OK: "warm enough", COLD: "cold", SHIVERING: "shivering", HYPOTHERMIC: "dangerously cold", "MODERATE HYPOTHERMIA": "dying of cold" };
   function awaySummary(g, sc, minutes, fireAtStart, journal) {
     var out = [(Math.round(minutes / 6) / 10) + " hours passed out there."];
-    if (g.over) return out.concat([g.over.result === "RESCUED" ? "You were found." : "You did not survive."]).join(" ");
+    if (g.over) return out.concat([g.over.result === "RESCUED" ? (g.over.how === "WALKED OUT" ? "You walked out." : "You were found.") : "You did not survive."]).join(" ");
     var out1 = journal.filter(function (j) { return /coals have gone cold/.test(j.text); }).pop();
     var down = journal.filter(function (j) { return /burned down to coals|beats the fire down/.test(j.text); }).pop();
     var fire = G.fireAt(g, g.zone);
@@ -266,7 +266,7 @@
   // ---- what the screen shows ----
   function searchLine(g, sc) {
     var L = G.levelOf(g, sc), h = g.min / 60;
-    if (g.over && g.over.result === "RESCUED") return "SEARCH: FOUND";
+    if (g.over && g.over.result === "RESCUED") return g.over.how === "WALKED OUT" ? "SEARCH: WALKED OUT" : "SEARCH: FOUND";
     if (L.hidden) return "SEARCH: UNKNOWN";
     if (h < L.searchH) return "SEARCH: NOT STARTED (DUE " + K.label(sc, L.searchH * 60) + ")";
     return "SEARCH: UNDERWAY // RESCUE BY " + K.label(sc, L.rescueH * 60);
@@ -274,7 +274,7 @@
 
   // 2-4 plain sentences: where and when, the most urgent body need, the camp.
   function situation(g, sc) {
-    if (g.over) return g.over.result === "RESCUED" ? "You have been found." : G.deathText(g.over.cause);
+    if (g.over) return g.over.result === "RESCUED" ? (g.over.how === "WALKED OUT" ? "You made it out on your own." : "You have been found.") : G.deathText(g.over.cause);
     var world = G.worldOf(g, sc), w = W.conditions(world, g.zone, g.min), d = B.describe(g.body), out = [];
     var sunset = K.minutesUntil(sc, g.min, sc.sunset), sunrise = K.minutesUntil(sc, g.min, sc.sunrise);
     var lightLeft = !w.dark && sunset < 180 ? " About " + (sunset < 60 ? sunset + " minutes" : Math.round(sunset / 30) / 2 + " hours") + " of daylight left." : "";
@@ -500,12 +500,15 @@
   // ---- ending ----
   function score(g, sc) {
     var L = G.levelOf(g, sc), h = Math.min(g.min, L.rescueH * 60) / 60, d = B.describe(g.body);
+    // Walking out counts the whole wait as survived, plus the risk taken (2026-12-10).
+    if (g.over && g.over.how === "WALKED OUT") h = L.rescueH;
     if (!g.over || g.over.result !== "RESCUED") return Math.round(h * 5 * L.scoreMult);
     var s = h * 10 + 300;
     s += d.temp === "OK" ? 200 : d.temp === "COLD" ? 120 : d.temp === "SHIVERING" ? 60 : 0;
     s += d.water === "OK" ? 100 : d.water === "THIRSTY" ? 60 : 0;
     s += d.food === "OK" || d.food === "HUNGRY" ? 60 : d.food === "WEAK FROM HUNGER" ? 30 : 0;
     if (g.over.how === "SPOTTED") s += 150;
+    if (g.over.how === "WALKED OUT") s += 150;
     if (g.signals.marker) s += 50;
     s -= 50 * g.body.injuries.filter(function (i) { return !i.healed; }).length;
     s -= g.stats.hypoMin / 60 * 5;
@@ -518,7 +521,8 @@
     var hours = Math.round(g.over.atMin / 60);
     var when = K.label(sc, g.over.atMin) + " (" + K.dateLabel(sc, g.over.atMin) + ")";
     if (g.over.result === "RESCUED") {
-      lines.push("Found " + when + ", " + hours + " hours " + (sc.startPhrase || "after you woke in the clearing") + ", " + (g.over.how === "SPOTTED" ? "after a search " + (sc.searchCraft || "plane") + " saw your signal." : "by a " + (sc.groundTeam || "ground search team") + "."));
+      if (g.over.how === "WALKED OUT") lines.push("Walked out to the " + sc.zones[g.zone].name.toLowerCase() + " " + when + ", " + hours + " hours " + (sc.startPhrase || "after you woke in the clearing") + ". Nobody found you: you found the way.");
+      else lines.push("Found " + when + ", " + hours + " hours " + (sc.startPhrase || "after you woke in the clearing") + ", " + (g.over.how === "SPOTTED" ? "after a search " + (sc.searchCraft || "plane") + " saw your signal." : "by a " + (sc.groundTeam || "ground search team") + "."));
       lines.push("Condition when found: body " + W.tempF(g.body.coreC, 1) + " (" + d.temp + "), water " + d.water + ", food " + d.food + ", " + d.wet + ", " + d.sleep + ".");
     } else {
       lines.push("You died of " + (g.over.cause || "").toLowerCase() + " on " + when + ", " + hours + " hours in.");

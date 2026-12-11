@@ -7,7 +7,6 @@
 (function (root) {
   "use strict";
   var levels = {
-    short:    { name: "SHORT",    rescueH: 48,  searchH: 24,  scoreMult: 0.5, blurb: "Two days. Get warm, get dry, get seen." },
     standard: { name: "STANDARD", rescueH: 72,  searchH: 48,  scoreMult: 1,   blurb: "Three days. Rain, a storm, and the tide twice a day." },
     long:     { name: "LONG",     rescueH: 168, searchH: 96,  scoreMult: 2,   blurb: "A week. The sea feeds you, if it doesn't poison you." },
     lost:     { name: "LOST",     rescueH: 336, searchH: 192, scoreMult: 3,   hidden: true, blurb: "Two weeks, maybe. Nobody tells you when they are coming." }
@@ -22,7 +21,8 @@
     zoneWords: {
       beach: ["beach", "cove", "gravel", "start", "shore"], logs: ["logs", "log jam", "driftwood pile", "hollow"],
       fringe: ["fringe", "trees", "woods", "forest", "spruce"], creek: ["creek", "stream", "creek mouth", "fresh water"],
-      point: ["point", "rocks", "tide pools", "mussel beds"], bluff: ["bluff", "cliff", "headland", "lookout"]
+      point: ["point", "rocks", "tide pools", "mussel beds"], bluff: ["bluff", "cliff", "lookout"],
+      headland: ["headland", "game trail", "north"], road: ["road", "coast road", "highway"]
     },
     itemWords: { mussels: ["mussels", "mussel", "shellfish"], "cooked mussels": ["cooked"], kelp: ["kelp", "seaweed"], "granola bar": ["granola", "bar"], "dry lichen": ["lichen"] },
     tide: { periodH: 12.42, highAtH: -3.2 },
@@ -66,11 +66,18 @@
       point:  { name: "ROCKY POINT", open: true, tidal: true, micro: { wind: 1.3, rain: 1.0, dayC: 0, nightC: 0 },
                 has: ["black rocks", "mussel beds", "surge channels"], res: { mussels: true, stones: true } },
       bluff:  { name: "BLUFF", open: true, micro: { wind: 1.6, rain: 1.0, dayC: -0.5, nightC: 0 },
-                has: ["salal and dry grass", "a long view up and down the coast"], res: { tinder: "dry grass", stalks: true } }
+                has: ["salal and dry grass", "a long view up and down the coast", "a faint game trail north along the bluff"], res: { tinder: "dry grass", stalks: true } },
+      // WALK-OUT (owner, 2026-12-10): see treeline.js. The last stretch is
+      // around a headland at low tide.
+      headland: { name: "HEADLAND", open: false, route: true, micro: { wind: 0.7, rain: 0.8, dayC: 0, nightC: 0.5 },
+                  has: ["salal thickets", "a seep", "deadfall"], res: { water: true, kindling: true, fuel: 15, ridgepole: true, leaves: true } },
+      road:     { name: "COAST ROAD", open: true, exit: true, micro: { wind: 1.0, rain: 1.0, dayC: 0, nightC: 0 },
+                  has: ["a turnout", "a mile marker"], res: {} }
     },
     links: [
       ["beach", "creek", 10], ["beach", "fringe", 5], ["beach", "logs", 5], ["beach", "point", 15, { tidal: true }],
-      ["fringe", "bluff", 30], ["creek", "fringe", 10], ["logs", "fringe", 5], ["creek", "bluff", 35]
+      ["fringe", "bluff", 30], ["creek", "fringe", 10], ["logs", "fringe", 5], ["creek", "bluff", 35],
+      ["bluff", "headland", 210, { rough: true }], ["headland", "road", 240, { rough: true, tidal: true, wet: 50 }]
     ],
     // [hour since 15:30 day 1, airC, windKmh, rain, cloud]: mild but wet and windy;
     // one clear, colder night; a storm on day 3 (gusts near 50 km/h). No frost.

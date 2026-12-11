@@ -48,8 +48,16 @@
                     has: ["dry needles", "pine pitch", "standing dead wood"],
                     res: { tinder: "dry needles", kindling: true, fuel: 20, leaves: true, boughs: true, pitch: true, softwood: true, ridgepole: true }, canopy: true },
       bottomland: { name: "BOTTOMLAND", open: true,  micro: { wind: 0.8,  rain: 1.0,  dayC: 0,    nightC: -2.5 },
-                    has: ["cattails", "wet ground"], floods: true,
-                    res: { tinder: "cattail fluff", cattail: true, water: true } }
+                    has: ["cattails", "wet ground", "the creek running on downhill"], floods: true,
+                    res: { tinder: "cattail fluff", cattail: true, water: true } },
+      // WALK-OUT (owner, 2026-12-10): leave the search area and try for a road.
+      // route = outside the search area (planes can't pick you out, ground teams
+      // rarely look here); exit = reaching it ends the game, walked out.
+      gorge:      { name: "LOWER CREEK", open: false, route: true, micro: { wind: 0.6, rain: 0.9, dayC: -0.5, nightC: -1.5 },
+                    has: ["water", "steep wet banks", "deadfall across the stream"],
+                    res: { water: true, stones: true, kindling: true, fuel: 15, leaves: true, ridgepole: true } },
+      road:       { name: "LOGGING ROAD", open: true, exit: true, micro: { wind: 1.0, rain: 1.0, dayC: 0, nightC: 0 },
+                    has: ["gravel", "old tire ruts"], res: {} }
     },
 
     // Paths and walking minutes in daylight. From the clearing the shortest
@@ -65,7 +73,10 @@
       ["hardwoods", "creek", 20],
       ["pine", "ridge", 25],
       ["creek", "bottomland", 15],
-      ["creek", "ridge", 30]
+      ["creek", "ridge", 30],
+      // Rough walking: the way can be lost (more in the dark, the rain or snow).
+      ["bottomland", "gorge", 240, { rough: true, wet: 60 }],
+      ["gorge", "road", 300, { rough: true, wet: 60 }]
     ],
 
     // Controlled weather: open-ground values at these hours, straight lines between.
@@ -108,7 +119,6 @@
     // you are findable; a search plane that sees your smoke brings them in about
     // 2 h. At rescueH they reach you if you are alive. LOST hides the times.
     levels: {
-      short:    { name: "SHORT",    rescueH: 48,  searchH: 24,  scoreMult: 0.5, blurb: "Two days. One cold night, one wet one. Learn the basics." },
       standard: { name: "STANDARD", rescueH: 72,  searchH: 48,  scoreMult: 1,   blurb: "Three days. Shelter, fire and water all matter." },
       long:     { name: "LONG",     rescueH: 168, searchH: 96,  scoreMult: 2,   blurb: "A week. Food runs short, wood runs out near camp, the water catches up with you." },
       lost:     { name: "LOST",     rescueH: 336, searchH: 192, scoreMult: 3,   hidden: true, blurb: "Two weeks, maybe. Nobody tells you when they are coming." }

@@ -6,7 +6,6 @@
 (function (root) {
   "use strict";
   var levels = {
-    short:    { name: "SHORT",    rescueH: 48,  searchH: 24,  scoreMult: 0.5, blurb: "Two days. One hard night, one storm." },
     standard: { name: "STANDARD", rescueH: 72,  searchH: 48,  scoreMult: 1,   blurb: "Three days. Water, warmth and being seen all matter." },
     long:     { name: "LONG",     rescueH: 168, searchH: 96,  scoreMult: 2,   blurb: "A week. Snow comes and goes. Food is almost nothing up here." },
     lost:     { name: "LOST",     rescueH: 336, searchH: 192, scoreMult: 3,   hidden: true, blurb: "Two weeks, maybe. Nobody tells you when they are coming." }
@@ -23,7 +22,8 @@
     zoneWords: {
       talus: ["talus", "scree", "slope", "start", "rocks"], lake: ["lake", "tarn", "pond", "water"],
       krummholz: ["krummholz", "stunted trees", "treeline", "bushes"], forest: ["forest", "woods", "trees", "spruce", "timber"],
-      meadow: ["meadow", "willows", "stream", "creek"], boulders: ["boulders", "boulder field", "cave", "hollow"]
+      meadow: ["meadow", "willows", "stream", "creek"], boulders: ["boulders", "boulder field", "cave", "hollow"],
+      drainage: ["drainage", "gully", "downhill", "down the valley"], trailhead: ["trailhead", "trail head", "parking", "lot", "road"]
     },
     itemWords: { "rose hips": ["rose hips", "hips", "berries"], mirror: ["phone", "mirror"], "granola bar": ["granola", "bar"], "dry lichen": ["lichen"], boughs: ["boughs", "spruce boughs"] },
     start: {
@@ -58,16 +58,22 @@
       krummholz: { name: "KRUMMHOLZ", open: false, micro: { wind: 0.4, rain: 0.8, dayC: 0, nightC: 0.5 },
                    has: ["wind-stunted spruce mats", "dead twigs", "hanging lichen"], res: { tinder: "dry lichen", kindling: true, fuel: 10, boughs: true, pitch: true, softwood: true }, see: ["forest"] },
       forest:    { name: "SPRUCE FOREST", open: false, canopy: true, micro: { wind: 0.4, rain: 0.6, dayC: 2, nightC: 2 },
-                   has: ["tall spruce and fir", "deadfall", "needle duff"], res: { tinder: "dry lichen", kindling: true, fuel: 40, boughs: true, pitch: true, softwood: true, leaves: true, ridgepole: true, bark: true }, hear: "meadow" },
+                   has: ["tall spruce and fir", "deadfall", "needle duff", "a drainage falling away downhill"], res: { tinder: "dry lichen", kindling: true, fuel: 40, boughs: true, pitch: true, softwood: true, leaves: true, ridgepole: true, bark: true }, hear: "meadow" },
       meadow:    { name: "WILLOW MEADOW", open: true, micro: { wind: 0.8, rain: 1.0, dayC: 1.5, nightC: -1 },
                    has: ["a small stream", "willow thickets", "dry grass", "rose bushes"], res: { water: true, tinder: "dry grass", stalks: true, rosehips: true, kindling: true, fuel: 6 }, see: ["forest"] },
       boulders:  { name: "BOULDER FIELD", open: true, micro: { wind: 0.9, rain: 1.0, dayC: 0, nightC: 0 },
-                   has: ["house-sized boulders", "a hollow under two of them"], res: { stones: true }, overhang: { clo: 0.2, wind: 0.6, rain: 0.9 }, overhangName: "BOULDER CAVE" }
+                   has: ["house-sized boulders", "a hollow under two of them"], res: { stones: true }, overhang: { clo: 0.2, wind: 0.6, rain: 0.9 }, overhangName: "BOULDER CAVE" },
+      // WALK-OUT (owner, 2026-12-10): see treeline.js.
+      drainage:  { name: "DRAINAGE", open: false, route: true, micro: { wind: 0.5, rain: 0.7, dayC: 2, nightC: 1 },
+                   has: ["a stream in a steep gully", "blowdown", "loose rock"], res: { water: true, stones: true, kindling: true, fuel: 25, boughs: true, softwood: true, ridgepole: true } },
+      trailhead: { name: "TRAILHEAD", open: true, exit: true, micro: { wind: 1.0, rain: 1.0, dayC: 0, nightC: 0 },
+                   has: ["a gravel lot", "a trail register"], res: {} }
     },
     links: [
       ["talus", "lake", 15], ["talus", "krummholz", 20], ["talus", "boulders", 25],
       ["lake", "krummholz", 15], ["lake", "meadow", 30], ["boulders", "krummholz", 15],
-      ["krummholz", "forest", 30], ["meadow", "forest", 20]
+      ["krummholz", "forest", 30], ["meadow", "forest", 20],
+      ["forest", "drainage", 240, { rough: true, wet: 40 }], ["drainage", "trailhead", 300, { rough: true }]
     ],
     // [hour since 13:00 day 1, airC, windKmh, rain, cloud]: a cold clear night (-6 C),
     // a snow squall the next afternoon, a bitter night after it (-9 C), wind on day 3.

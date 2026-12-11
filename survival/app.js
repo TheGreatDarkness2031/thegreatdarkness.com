@@ -9,7 +9,7 @@
   var game = null, sc = null, suggestions = [], places = [], abandonArmed = false, playStartedAt = Date.now(), feedMark = 0;
   var SCEN_KEY = "survival.scenario.v1", ORDER = ["treeline", "highbasin", "wrackline"];
   var picked = (function () { try { var v = localStorage.getItem(SCEN_KEY); return ORDER.indexOf(v) >= 0 ? v : "treeline"; } catch (e) { return "treeline"; } })();
-  var TREELINE_INTRO = "You wake in leaf litter at the edge of a clearing in a hardwood forest, late October. A T-shirt, a hoodie, jeans, sneakers, a wool blanket. Nothing in your pockets. Someone will report you missing. Stay alive until they find you.";
+  var TREELINE_INTRO = "You wake in leaf litter at the edge of a clearing in a hardwood forest, late October. A T-shirt, a hoodie, jeans, sneakers, a wool blanket. Nothing in your pockets. Someone will report you missing. Stay alive until they find you, or find your own way out.";
 
   // The world outside: /data/signals.json (built by the Publish site workflow).
   // Read now and then; folded into the game without a word about where it came from.
@@ -58,7 +58,7 @@
     $("abandonNote").hidden = !live;
     if (live) {
       var s2 = scenarioOf(saved.game.scenario);
-      $("continueInfo").textContent = "  " + s2.name + " // " + s2.levels[saved.game.level].name + " // " + K.label(s2, saved.game.min);
+      $("continueInfo").textContent = "  " + s2.name + " // " + (s2.levels[saved.game.level] || s2.levels.standard).name + " // " + K.label(s2, saved.game.min);
     }
     var sbox = $("scenarios");
     sbox.innerHTML = "";
@@ -72,7 +72,7 @@
     });
     var sc1 = scenarioOf(picked), box = $("levels");
     $("scenTitle").textContent = "SCENARIO " + (sc1.number || 1) + " // " + sc1.name;
-    $("scenIntro").textContent = (sc1.intro || TREELINE_INTRO) + (sc1.intro ? " Someone will report you missing. Stay alive until they find you." : "");
+    $("scenIntro").textContent = (sc1.intro || TREELINE_INTRO) + (sc1.intro ? " Someone will report you missing. Stay alive until they find you, or find your own way out." : "");
     box.innerHTML = "";
     Object.keys(sc1.levels).forEach(function (k) {
       var L = sc1.levels[k], b = document.createElement("button");
