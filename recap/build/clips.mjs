@@ -109,8 +109,11 @@ export function soundTrack(seconds, events) {
 // right-hand buttons, with the address inside it instead of at the bottom.
 // at: px from the top of the 640 px page (default 84: TikTok's "Following | For You"
 // bar covers the top ~10%, checked in TikTok Studio's preview 2026-12-02).
-async function caption(page, top, sub, at) {
-  await page.evaluate(([top, sub, at]) => {
+// path (door mode, 2026-12-12): sub is a site address, shown exactly as typed
+// (lower case: the site's paths are case-sensitive), no letter spacing, broken
+// before its "?" when long (doorPieces), and no fixed address line under it.
+async function caption(page, top, sub, at, path) {
+  await page.evaluate(([top, sub, at, path]) => {
     const old = document.getElementById("oerClipCap"); if (old) old.remove();
     const d = document.createElement("div");
     d.id = "oerClipCap";
@@ -118,10 +121,26 @@ async function caption(page, top, sub, at) {
       '<div style="position:fixed;left:8px;right:44px;top:' + at + 'px;z-index:2147483646;background:rgba(0,0,0,.9);border:2px solid #33ff33;' +
       'padding:10px 8px 8px;text-align:center;font-family:Courier New,monospace;pointer-events:none;box-shadow:0 0 18px rgba(51,255,51,.35)">' +
       '<div style="color:#fff;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.12;text-shadow:0 0 6px rgba(255,255,255,.35)">' + top + '</div>' +
-      '<div style="color:#33ff33;font-size:12px;font-weight:bold;letter-spacing:1px;margin-top:7px">' + sub + '</div>' +
-      '<div style="color:#9f9;font-size:11px;letter-spacing:2px;margin-top:4px">THEGREATDARKNESS.COM</div></div>';
+      '<div style="color:#33ff33;font-size:12px;font-weight:bold;letter-spacing:' + (path ? '0' : '1px') + ';margin-top:7px">' + sub + '</div>' +
+      (path ? '' : '<div style="color:#9f9;font-size:11px;letter-spacing:2px;margin-top:4px">THEGREATDARKNESS.COM</div>') + '</div>';
     document.body.appendChild(d);
-  }, [top, sub, at || 84]);
+  }, [top, sub, at || 84, !!path]);
+}
+
+// THE DOOR (owner, 2026-12-12: clips get views but nobody clicks through):
+// every pool clip ends on DOOR_SECONDS more in the same box: the door line
+// (something unfinished) over the exact address that finishes it. No fade; the
+// clip still loops straight back to the hook on frame 1.
+export const DOOR_SECONDS = 2.0;
+export const DOOR_PATH_MAX = 38;   // characters per green line (12 px Courier, 288 px)
+export function doorPieces(p) {
+  const q = p.indexOf("?");
+  return p.length > DOOR_PATH_MAX && q > 0 ? [p.slice(0, q), p.slice(q)] : [p];
+}
+async function showDoor(page, hold, mark, door) {
+  await caption(page, door.line, doorPieces(door.path).join("<br>"), 84, true);
+  mark("open");
+  await hold(DOOR_SECONDS);
 }
 
 // The NEXUS terminal, logged in as guest off camera on an empty screen.
@@ -299,8 +318,16 @@ export const RESOURCES = [
 // Kinds: page (a site page, read slowly), doc (a register drawing stepping
 // through its revisions, or one form; pictures in recap/docshots/, made by
 // the private repo's webtools/clipshots.mjs), term (NEXUS terminal commands).
-// stop: text the page read never scrolls down to.
+// stop: text the page read never scrolls down to (a ticket whose door sends
+// people to its work log stops above it, so the answer stays on the site).
+// door (2026-12-12, owner): { line, path } for the last DOOR_SECONDS, set with
+// D(item, line, path): a short all-caps line that leaves something unfinished
+// (at most 2 lines of 19 characters, <br> between) and the exact public page
+// that finishes it; the caption's address becomes that page. Every claim was
+// checked against the site's data (docs/history.md 2026-12-12). Puzzle
+// starting points get a flat line and the address only, never a question.
 export const POOL_START = "2026-12-21";
+const ADDR = "thegreatdarkness.com";
 const HRP = "thegreatdarkness.com/hr/", WIKI = "thegreatdarkness.com/wiki/", REG = "thegreatdarkness.com/maintenance/", SUP = "thegreatdarkness.com/support/", TERM = "thegreatdarkness.com/terminal/", MON = "thegreatdarkness.com/monitor/";
 const OFFICE = "#arg #unfiction #internetmystery #officelife", ENGT = "#arg #unfiction #engineering #datacenter #retrocomputing";
 const form = (id, doc, hook, what) => ({ id, kind: "doc", doc, hook, sub: "OER // PERSONNEL // FORM " + doc, caption: what + " " + HRP + " " + OFFICE });
@@ -312,65 +339,68 @@ const board = (id, y, at, hook, what) => ({ id, kind: "page", url: "/hr/?view=bo
 const office = (id, view, hook, sub, what, then) => Object.assign({ id, kind: "page", url: "/hr/?view=" + view, hook, sub: "OER // " + sub, caption: what + " " + HRP + " " + OFFICE }, then ? { then } : {});
 const monitor = (id, m, hook, name, what, tags) => ({ id, kind: "page", url: "/monitor/" + m + "/", hook, sub: "OER // MONITOR // " + name, caption: what + " " + MON + m + "/ #arg #unfiction " + tags });
 const term = (id, cmds, hook, sub, what) => ({ id, kind: "term", cmds, hook, sub, caption: what + " " + TERM + " #arg #unfiction #retrocomputing #terminal" });
+const D = (it, line, p) => Object.assign(it, { door: { line, path: ADDR + p }, caption: it.caption.replace(/thegreatdarkness\.com\/\S*/, ADDR + p) });
+// The flat line for puzzle starting points (no question, no hint).
+const SEE = "SEE FOR YOURSELF.";
 
 export const SAT_POOL = [
-  form("form-hr95", "HR-95", "THERE IS A FORM<br>FOR BIRTHDAY CAKE.", "form hr-95, birthday cake allocation sign-up. every slice accounted for."),
-  wiki("wiki-holidays", "holiday-staffing", "THE WATCH FLOOR<br>NEVER CLOSES.", "holidays and weather days, from the oer operations wiki."),
-  drawing("drw-flr002", "FLR-002", "THE WATCH FLOOR.<br>1998 TO 2022.", "the watch floor layout, every revision. crt monitors to an led wall."),
-  form("form-hr97", "HR-97", "THERE IS A FORM<br>FOR THE COFFEE POT.", "form hr-97, coffee pot incident report. the burner was replaced twice."),
-  wiki("wiki-generator", "generator-test", "ONCE A MONTH.<br>NEVER AT TURNOVER.", "the monthly generator test, from the oer operations wiki."),
-  ticket("tkt-usb", "TT-2009-0008", "THE USB STICK<br>DOES NOTHING.", "a 2009 trouble ticket from the oer watch floor. closed, no fault."),
-  form("form-hr94", "HR-94", "THERE IS A FORM<br>FOR REPLY-ALL.", "form hr-94, reply-all incident report."),
-  drawing("drw-rck02", "RCK-02", "200 GB IN 1997.<br>120 PB IN 2025.", "storage and tape, row b, every revision since 1997."),
-  form("form-hr96", "HR-96", "A FORM TO ASK<br>FOR A FORM.", "form hr-96, request for authorization to request a form."),
-  wiki("wiki-clocks", "clock-change-nights", "02:00 BECOMES 03:00.<br>THE NIGHT WATCH.", "clock-change nights, from the oer operations wiki."),
-  drawing("drw-flr001", "FLR-001", "THE MACHINE ROOM.<br>1996 TO 2024.", "the machine room floor plan, every revision since 1996."),
-  ticket("tkt-chair", "TT-2004-0030", "THE CHAIR WON'T<br>STAY UP.", "a 2004 trouble ticket from the oer watch floor. referred to facilities."),
-  form("form-hr91", "HR-91", "THERE IS A FORM<br>FOR THE STAPLER.", "form hr-91, office supply reassignment request (stapler)."),
-  wiki("wiki-tapevault", "tape-vault", "EVERY TAPE<br>SINCE 1996.", "the tape vault, from the oer operations wiki."),
-  drawing("drw-net001", "NET-001", "10 MB/S IN 1996.<br>800 GB IN 2025.", "the local network, every revision since 1996."),
-  ticket("tkt-dst", "TT-2007-0028", "TWO PCS MISSED<br>DAYLIGHT TIME.", "a 2007 trouble ticket: the year the clocks changed early."),
-  form("form-hr92", "HR-92", "THERE IS A FORM<br>FOR THE FRIDGE.", "form hr-92, shared refrigerator clean-out notice. every other friday, 18:30."),
-  wiki("wiki-fire", "fire-suppression", "FIRST THE BELL.<br>THEN THE HORN.", "fire alarm and clean-agent suppression, from the oer operations wiki."),
-  drawing("drw-siteb", "SITE-B-001", "THE OTHER<br>WATCH FLOOR.", "the alternate operations site, every revision since 1997."),
-  ticket("tkt-first", "TT-2002-0001", "TICKET NUMBER ONE.<br>2002.", "the first trouble ticket at oer."),
-  form("form-hr93", "HR-93", "THERE IS A FORM<br>FOR THE THERMOSTAT.", "form hr-93, thermostat adjustment request."),
-  wiki("wiki-cooling", "cooling-alarm", "27 C IS NORMAL.<br>32 C IS NOT.", "the machine room temperature alarm runbook, from the oer operations wiki."),
-  drawing("drw-node", "NODE-001", "EIGHT NODES.<br>ONE LAYOUT.", "the regional node standard layout, n1 to n8, every revision since 1996."),
-  ticket("tkt-ransom", "TT-2017-0080", "\"ARE WE<br>EXPOSED?\"", "a 2017 trouble ticket from the oer watch floor."),
-  form("form-hr98", "HR-98", "THERE IS A FORM<br>FOR PARKING.", "form hr-98, parking space dispute resolution."),
-  wiki("wiki-logentries", "watch-log-entries", "SOMEBODY WILL READ<br>YOUR ENTRY.", "writing watch log entries, from the oer operations wiki."),
-  drawing("drw-pwr005", "PWR-005", "TWO GENERATORS.<br>ONE MONTHLY TEST.", "the generator plant, every revision since 2005."),
-  form("form-hr99", "HR-99", "THERE IS A FORM<br>FOR YOUR LUNCH.", "form hr-99, unclaimed lunch container notice.")
+  D(form("form-hr95", "HR-95", "THERE IS A FORM<br>FOR BIRTHDAY CAKE.", "form hr-95, birthday cake allocation sign-up. every slice accounted for."), "LEAP DAY 2000.<br>WHOSE CAKE?", "/maintenance/?rec=1277"),
+  D(wiki("wiki-holidays", "holiday-staffing", "THE WATCH FLOOR<br>NEVER CLOSES.", "holidays and weather days, from the oer operations wiki."), "WHO WORKED<br>CHRISTMAS 1998?", "/watch/?year=1998&date=1998-12-25"),
+  D(drawing("drw-flr002", "FLR-002", "THE WATCH FLOOR.<br>1998 TO 2022.", "the watch floor layout, every revision. crt monitors to an led wall."), "EVERY SEAT HAD A<br>NAME. ANY DAY.", "/schedule/?view=rotation"),
+  D(form("form-hr97", "HR-97", "THERE IS A FORM<br>FOR THE COFFEE POT.", "form hr-97, coffee pot incident report. the burner was replaced twice."), "HOW MANY POTS A<br>DAY? IT'S LOGGED.", "/maintenance/?rec=27"),
+  D(wiki("wiki-generator", "generator-test", "ONCE A MONTH.<br>NEVER AT TURNOVER.", "the monthly generator test, from the oer operations wiki."), "HOW DID THE FIRST<br>MONTHLY TEST GO?", "/maintenance/?rec=173"),
+  D(Object.assign(ticket("tkt-usb", "TT-2009-0008", "THE USB STICK<br>DOES NOTHING.", "a 2009 trouble ticket from the oer watch floor. closed, no fault."), { stop: "WORK LOG" }), "CLOSED, NO FAULT.<br>READ THE WORK LOG.", "/support/?t=TT-2009-0008"),
+  D(form("form-hr94", "HR-94", "THERE IS A FORM<br>FOR REPLY-ALL.", "form hr-94, reply-all incident report."), "IT HAPPENED AGAIN<br>IN 2016.", "/hr/?view=board&year=2016"),
+  D(drawing("drw-rck02", "RCK-02", "200 GB IN 1997.<br>120 PB IN 2025.", "storage and tape, row b, every revision since 1997."), "EVERY REVISION<br>SINCE 1997.", "/maintenance/?view=register&doc=RCK-02"),
+  D(form("form-hr96", "HR-96", "A FORM TO ASK<br>FOR A FORM.", "form hr-96, request for authorization to request a form."), "EVERY OTHER FORM<br>IS IN THE RACK.", "/hr/?view=forms"),
+  D(wiki("wiki-clocks", "clock-change-nights", "02:00 BECOMES 03:00.<br>THE NIGHT WATCH.", "clock-change nights, from the oer operations wiki."), "THE MICROWAVE<br>NEVER CHANGED.", "/maintenance/?rec=370"),
+  D(drawing("drw-flr001", "FLR-001", "THE MACHINE ROOM.<br>1996 TO 2024.", "the machine room floor plan, every revision since 1996."), "WHERE WERE THE<br>SPARE PARTS KEPT?", "/maintenance/?rec=1159"),
+  D(ticket("tkt-chair", "TT-2004-0030", "THE CHAIR WON'T<br>STAY UP.", "a 2004 trouble ticket from the oer watch floor. referred to facilities."), "WHOSE CHAIRS WERE<br>THE FIRST ONES?", "/watch/?rec=199800116"),
+  D(form("form-hr91", "HR-91", "THERE IS A FORM<br>FOR THE STAPLER.", "form hr-91, office supply reassignment request (stapler)."), "WHERE ARE THE<br>GOOD PENS KEPT?", "/watch/?rec=200503701"),
+  D(wiki("wiki-tapevault", "tape-vault", "EVERY TAPE<br>SINCE 1996.", "the tape vault, from the oer operations wiki."), "WHO HAD THE<br>VAULT KEY IN 2003?", "/maintenance/?rec=2022"),
+  D(drawing("drw-net001", "NET-001", "10 MB/S IN 1996.<br>800 GB IN 2025.", "the local network, every revision since 1996."), "WHERE DID THE OLD<br>NETWORK GO?", "/maintenance/?rec=1405"),
+  D(ticket("tkt-dst", "TT-2007-0028", "TWO PCS MISSED<br>DAYLIGHT TIME.", "a 2007 trouble ticket: the year the clocks changed early."), "TWO DAYS BEFORE,<br>THE LOG SAID...", "/watch/?rec=200701396"),
+  D(form("form-hr92", "HR-92", "THERE IS A FORM<br>FOR THE FRIDGE.", "form hr-92, shared refrigerator clean-out notice. every other friday, 18:30."), "THE MUSTARD. WHAT<br>HAPPENED TO IT?", "/hr/?view=board&year=2023"),
+  D(wiki("wiki-fire", "fire-suppression", "FIRST THE BELL.<br>THEN THE HORN.", "fire alarm and clean-agent suppression, from the oer operations wiki."), "THE FIRST DRILL<br>FAILED. WHY?", "/maintenance/?rec=112"),
+  D(drawing("drw-siteb", "SITE-B-001", "THE OTHER<br>WATCH FLOOR.", "the alternate operations site, every revision since 1997."), "WHO SHARED ITS<br>GENERATOR?", "/maintenance/?rec=302"),
+  D(ticket("tkt-first", "TT-2002-0001", "TICKET NUMBER ONE.<br>2002.", "the first trouble ticket at oer."), "THERE ARE OVER<br>4,000 MORE.", "/support/"),
+  D(form("form-hr93", "HR-93", "THERE IS A FORM<br>FOR THE THERMOSTAT.", "form hr-93, thermostat adjustment request."), "WHO NEEDS A COAT?<br>IT'S LOGGED.", "/maintenance/?rec=523"),
+  D(wiki("wiki-cooling", "cooling-alarm", "27 C IS NORMAL.<br>32 C IS NOT.", "the machine room temperature alarm runbook, from the oer operations wiki."), "WHAT WAS LEFT ON<br>THE TAPE LIBRARY?", "/maintenance/?rec=184"),
+  D(drawing("drw-node", "NODE-001", "EIGHT NODES.<br>ONE LAYOUT.", "the regional node standard layout, n1 to n8, every revision since 1996."), "HURRICANE WEEKEND.<br>WHAT DID N4 DO?", "/maintenance/?rec=686"),
+  D(Object.assign(ticket("tkt-ransom", "TT-2017-0080", "\"ARE WE<br>EXPOSED?\"", "a 2017 trouble ticket from the oer watch floor."), { stop: "WORK LOG" }), "THE ANSWER IS IN<br>THE WORK LOG.", "/support/?t=TT-2017-0080"),
+  D(form("form-hr98", "HR-98", "THERE IS A FORM<br>FOR PARKING.", "form hr-98, parking space dispute resolution."), "WHOSE SPACE IS IT?<br>THE BOARD SAYS.", "/hr/?view=board&year=1998"),
+  D(wiki("wiki-logentries", "watch-log-entries", "SOMEBODY WILL READ<br>YOUR ENTRY.", "writing watch log entries, from the oer operations wiki."), "OVER 214,000<br>ENTRIES. READ ONE.", "/watch/"),
+  D(drawing("drw-pwr005", "PWR-005", "TWO GENERATORS.<br>ONE MONTHLY TEST.", "the generator plant, every revision since 2005."), "HOW LONG DID THE<br>OLD ONE RUN?", "/maintenance/?rec=4173"),
+  D(form("form-hr99", "HR-99", "THERE IS A FORM<br>FOR YOUR LUNCH.", "form hr-99, unclaimed lunch container notice."), "THANKSGIVING 1998.<br>WHO BROUGHT FOOD?", "/watch/?rec=199803988")
 ];
 
 export const SUN_POOL = [
-  board("board-1998", 1998, "OPERATIONS BEGIN", "THE BULLETIN BOARD.<br>1998.", "notices from the oer break room wall, the year the watch floor opened."),
-  board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."),
-  board("board-2001", 2001, "BADGE PHOTOGRAPHS", "BADGE PHOTOS.<br>FRIDAY 26 OCTOBER.", "the 2001 bulletin board at oer. new badges for everyone."),
-  Object.assign(ticket("tkt-ttya01", "TT-2013-0098", "NO PORT. NO OWNER.<br>IT STILL ANSWERS.", "a 2013 trouble ticket from oer engineering. closed, referred."), { stop: "WORK LOG" }),
-  office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }),
-  Object.assign(drawing("drw-rck01", "RCK-01", "ROW A.<br>RETAINED, POWERED.", "rack elevations, row a, every revision since 1997."), { whole: true }),
-  board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."),
-  { id: "wiki-deleted", kind: "page", url: "/wiki/?a=row-a-retained-racks", start: "h2", hook: "THIS PAGE HAS<br>BEEN DELETED.", sub: "OER // OPERATIONS WIKI", caption: "a page from the oer operations wiki. " + WIKI + " #arg #unfiction #internetmystery #lostmedia" },
-  term("term-who", [["who", 4.4], ["date", 3.8]], "GUEST ACCESS.<br>WHO ELSE IS ON?", "NEXUS // GUEST ACCESS OPEN", "the nexus server still answers. guest access still works."),
-  board("board-2011", 2011, "THERMOSTAT", "SWEATERS ARE IN<br>THE SUPPLY ROOM.", "the 2011 bulletin board at oer. the thermostat is set for the equipment."),
-  office("org-chart", "org", "WHO REPORTS<br>TO WHOM.", "ORG CHART", "the oer org chart."),
-  term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."),
-  board("board-2016", 2016, "REPLY-ALL", "PLEASE CHECK THE<br>RECIPIENT LIST.", "the 2016 bulletin board at oer. reply-all happened."),
-  office("contractors", "contractors", "THE CONTRACTORS.<br>WHO ELSE COMES IN.", "CONTRACTORS", "the contractors who keep the oer facility running."),
-  monitor("mon-quake", "quake", "EVERY EARTHQUAKE.<br>LOGGED LIVE.", "EARTHQUAKE", "the oer earthquake monitor. real data, live.", "#earthquake #data"),
-  board("board-2023", 2023, "BREAK ROOM", "THE MUSTARD DID NOT<br>MAKE THE MOVE.", "the 2023 bulletin board at oer. a new break room refrigerator."),
-  office("handbook", "handbook", "THE STAFF<br>HANDBOOK.", "HANDBOOK", "the oer staff handbook."),
-  monitor("mon-spacewx", "spacewx", "THE SUN,<br>WATCHED.", "SPACE WEATHER", "the oer space weather monitor. real data, live.", "#spaceweather #sun"),
-  board("board-2002", 2002, "REPORT COVER SHEETS", "THE REVISED<br>COVER SHEET.", "the 2002 bulletin board at oer. report cover sheets, rev. 3."),
-  { id: "schedule", kind: "page", url: "/schedule/", hook: "THE WATCH SCHEDULE.<br>RED AND BLUE.", sub: "OER // WATCH SCHEDULE", caption: "two crews, day and night, every day of the year. thegreatdarkness.com/schedule/ #arg #unfiction #internetmystery #shiftwork" },
-  monitor("mon-volcano", "volcano", "EVERY VOLCANO<br>ON WATCH.", "VOLCANIC", "the oer volcano monitor. real data, live.", "#volcano #data"),
-  board("board-2004", 2004, "NORTH LOT RESEALING", "NORTH LOT CLOSED.<br>24-25 JULY.", "the 2004 bulletin board at oer."),
-  monitor("mon-neo", "neo", "ROCKS PASSING<br>EARTH. LOGGED.", "NEAR-EARTH", "the oer near-earth object monitor. real data, live.", "#asteroid #space"),
-  { id: "floor", kind: "page", url: "/floor/", hook: "THE WATCH WALL.<br>LIVE.", sub: "OER // WATCH FLOOR", caption: "the oer watch wall: every monitor, live. thegreatdarkness.com/floor/ #arg #unfiction #data #weather" },
-  monitor("mon-gps", "gps", "GPS,<br>WATCHED.", "GPS / NAV", "the oer gps monitor. real data, live.", "#gps #space"),
-  monitor("mon-wildfire", "wildfire", "EVERY WILDFIRE.<br>LOGGED LIVE.", "WILDFIRE", "the oer wildfire monitor. real data, live.", "#wildfire #data")
+  D(board("board-1998", 1998, "OPERATIONS BEGIN", "THE BULLETIN BOARD.<br>1998.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
+  D(board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."), "WHAT HAPPENED AT<br>MIDNIGHT? LOGGED.", "/watch/?year=2000&date=2000-01-01"),
+  D(board("board-2001", 2001, "BADGE PHOTOGRAPHS", "BADGE PHOTOS.<br>FRIDAY 26 OCTOBER.", "the 2001 bulletin board at oer. new badges for everyone."), "EVERY FACE ON<br>STAFF IN 2001.", "/hr/?view=wall&year=2001"),
+  D(Object.assign(ticket("tkt-ttya01", "TT-2013-0098", "NO PORT. NO OWNER.<br>IT STILL ANSWERS.", "a 2013 trouble ticket from oer engineering. closed, referred."), { stop: "WORK LOG" }), SEE, "/support/?t=TT-2013-0098"),
+  D(office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }), "WHO CALLS YOU?<br>PICK ANY YEAR.", "/hr/?view=phone"),
+  D(Object.assign(drawing("drw-rck01", "RCK-01", "ROW A.<br>RETAINED, POWERED.", "rack elevations, row a, every revision since 1997."), { whole: true }), SEE, "/maintenance/?view=register&doc=RCK-01"),
+  D(board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."), "TWO PCS DIDN'T<br>GET THE MEMO.", "/support/?t=TT-2007-0028"),
+  D({ id: "wiki-deleted", kind: "page", url: "/wiki/?a=row-a-retained-racks", start: "h2", hook: "THIS PAGE HAS<br>BEEN DELETED.", sub: "OER // OPERATIONS WIKI", caption: "a page from the oer operations wiki. " + WIKI + " #arg #unfiction #internetmystery #lostmedia" }, SEE, "/wiki/?a=row-a-retained-racks"),
+  D(term("term-who", [["who", 4.4], ["date", 3.8]], "GUEST ACCESS.<br>WHO ELSE IS ON?", "NEXUS // GUEST ACCESS OPEN", "the nexus server still answers. guest access still works."), SEE, "/terminal/"),
+  D(board("board-2011", 2011, "THERMOSTAT", "SWEATERS ARE IN<br>THE SUPPLY ROOM.", "the 2011 bulletin board at oer. the thermostat is set for the equipment."), "THE THERMOSTAT<br>FORM IS STAMPED...", "/tools/document/?doc=HR-93"),
+  D(office("org-chart", "org", "WHO REPORTS<br>TO WHOM.", "ORG CHART", "the oer org chart."), "173 PEOPLE.<br>EVERY FILE IS OPEN.", "/hr/?view=directory"),
+  D(term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."), SEE, "/terminal/"),
+  D(board("board-2016", 2016, "REPLY-ALL", "PLEASE CHECK THE<br>RECIPIENT LIST.", "the 2016 bulletin board at oer. reply-all happened."), "WHAT DOES HR-94<br>ASK YOU?", "/tools/document/?doc=HR-94"),
+  D(office("contractors", "contractors", "THE CONTRACTORS.<br>WHO ELSE COMES IN.", "CONTRACTORS", "the contractors who keep the oer facility running."), SEE, "/hr/?view=contractors"),
+  D(monitor("mon-quake", "quake", "EVERY EARTHQUAKE.<br>LOGGED LIVE.", "EARTHQUAKE", "the oer earthquake monitor. real data, live.", "#earthquake #data"), "THIS IS LIVE.<br>RIGHT NOW.", "/monitor/quake/"),
+  D(board("board-2023", 2023, "BREAK ROOM", "THE MUSTARD DID NOT<br>MAKE THE MOVE.", "the 2023 bulletin board at oer. a new break room refrigerator."), "HOW LONG WAS THE<br>MUSTARD THERE?", "/tools/document/?doc=HR-92"),
+  D(office("handbook", "handbook", "THE STAFF<br>HANDBOOK.", "HANDBOOK", "the oer staff handbook."), "NO FOOD AT THE<br>CONSOLES. EXCEPT...", "/maintenance/?rec=601"),
+  D(monitor("mon-spacewx", "spacewx", "THE SUN,<br>WATCHED.", "SPACE WEATHER", "the oer space weather monitor. real data, live.", "#spaceweather #sun"), "THE SUN TODAY.<br>LIVE.", "/monitor/spacewx/"),
+  D(board("board-2002", 2002, "REPORT COVER SHEETS", "THE REVISED<br>COVER SHEET.", "the 2002 bulletin board at oer. report cover sheets, rev. 3."), "WHAT CHANGED IN<br>REV. 3? READ IT.", "/tools/document/?doc=HR-90"),
+  D({ id: "schedule", kind: "page", url: "/schedule/", hook: "THE WATCH SCHEDULE.<br>RED AND BLUE.", sub: "OER // WATCH SCHEDULE", caption: "two crews, day and night, every day of the year. thegreatdarkness.com/schedule/ #arg #unfiction #internetmystery #shiftwork" }, "WHO WAS ON WATCH<br>ON YOUR BIRTHDAY?", "/schedule/?view=rotation"),
+  D(monitor("mon-volcano", "volcano", "EVERY VOLCANO<br>ON WATCH.", "VOLCANIC", "the oer volcano monitor. real data, live.", "#volcano #data"), "WHICH ONES ARE<br>ON WATCH NOW?", "/monitor/volcano/"),
+  D(board("board-2004", 2004, "NORTH LOT RESEALING", "NORTH LOT CLOSED.<br>24-25 JULY.", "the 2004 bulletin board at oer."), "WHO GETS THE<br>SPACE? SEE HR-98.", "/tools/document/?doc=HR-98"),
+  D(monitor("mon-neo", "neo", "ROCKS PASSING<br>EARTH. LOGGED.", "NEAR-EARTH", "the oer near-earth object monitor. real data, live.", "#asteroid #space"), "WHAT PASSES EARTH<br>THIS WEEK?", "/monitor/neo/"),
+  D({ id: "floor", kind: "page", url: "/floor/", hook: "THE WATCH WALL.<br>LIVE.", sub: "OER // WATCH FLOOR", caption: "the oer watch wall: every monitor, live. thegreatdarkness.com/floor/ #arg #unfiction #data #weather" }, "EVERY MONITOR.<br>LIVE.", "/floor/"),
+  D(monitor("mon-gps", "gps", "GPS,<br>WATCHED.", "GPS / NAV", "the oer gps monitor. real data, live.", "#gps #space"), "IS GPS OK<br>RIGHT NOW?", "/monitor/gps/"),
+  D(monitor("mon-wildfire", "wildfire", "EVERY WILDFIRE.<br>LOGGED LIVE.", "WILDFIRE", "the oer wildfire monitor. real data, live.", "#wildfire #data"), "WHAT'S BURNING<br>RIGHT NOW?", "/monitor/wildfire/")
 ];
 
 // Which pool item a weekly set (its Monday, ms) uses; past the end a
@@ -785,9 +815,10 @@ const SCENES = {
   pool: {
     async run(page, { hold, mark, opts }) {
       const it = opts.item;
-      if (it.kind === "page") return readPage(page, hold, mark, it);
-      if (it.kind === "doc") return docClip(page, hold, mark, it);
-      if (it.kind === "term") {
+      let r;
+      if (it.kind === "page") r = await readPage(page, hold, mark, it);
+      else if (it.kind === "doc") r = await docClip(page, hold, mark, it);
+      else if (it.kind === "term") {
         await terminalReady(page, it.hook, it.sub);
         // The whole screen below the caption, so no answer scrolls under it.
         await page.addStyleTag({ content: ".oer-term-screen{height:400px!important}" });
@@ -795,9 +826,10 @@ const SCENES = {
         const type = typist(page, hold, mark);
         await hold(0.1);
         for (const [cmd, pause] of it.cmds) await type(cmd, pause);
-        return { hook: it.hook, sub: it.sub, caption: it.caption };
-      }
-      throw new Error("pool item " + it.id + ": unknown kind " + it.kind);
+        r = { hook: it.hook, sub: it.sub, caption: it.caption };
+      } else throw new Error("pool item " + it.id + ": unknown kind " + it.kind);
+      if (it.door) await showDoor(page, hold, mark, it.door);
+      return it.door ? Object.assign(r, { door: it.door }) : r;
     }
   },
 
