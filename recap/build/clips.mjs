@@ -293,12 +293,12 @@ export const GAMES = [
 // Real days in the watch log (checked on the live page 2026-12-07). Facts
 // only; the story is never explained.
 export const LOGS = [
-  { day: "2003-08-14", find: /loss of utility power/, hook: "14 AUG 2003.<br>THE GRID FAILS.", caption: "the 2003 northeast blackout, as one monitoring office logged it. #arg #unfiction #blackout #history #lostmedia" },
-  { day: "2000-01-01", find: /New Century/, hook: "01 JAN 2000.<br>MIDNIGHT. Y2K.", caption: "the y2k rollover on a monitoring office's watch floor. #arg #unfiction #y2k #history #lostmedia" },
-  { day: "2021-02-15", find: /rotating outages/, hook: "15 FEB 2021.<br>TEXAS FREEZES.", caption: "the texas freeze, as one monitoring office logged it. #arg #unfiction #texas #powergrid #history" },
-  { day: "2017-08-21", find: /eclipse/, hook: "21 AUG 2017.<br>THE ECLIPSE.", caption: "the 2017 eclipse, as the power grid saw it. logged by one monitoring office. #arg #unfiction #eclipse #history" },
-  { day: "2011-03-11", find: /tsunami/, hook: "11 MAR 2011.<br>TSUNAMI BULLETIN.", caption: "the night of the japan earthquake, logged by one monitoring office. #arg #unfiction #tsunami #history" },
-  { day: "2024-04-08", find: /eclipse/, hook: "08 APR 2024.<br>THE ECLIPSE.", caption: "the 2024 eclipse crossing the power grid, logged by one monitoring office. #arg #unfiction #eclipse #history" }
+  { day: "2003-08-14", find: /loss of utility power/, hook: "14 AUG 2003.<br>THE GRID FAILS.", caption: "the 2003 northeast blackout, as one monitoring office logged it. where were you? #arg #unfiction #blackout #history #lostmedia" },
+  { day: "2000-01-01", find: /New Century/, hook: "01 JAN 2000.<br>MIDNIGHT. Y2K.", caption: "the y2k rollover on a monitoring office's watch floor. where were you at midnight? #arg #unfiction #y2k #history #lostmedia" },
+  { day: "2021-02-15", find: /rotating outages/, hook: "15 FEB 2021.<br>TEXAS FREEZES.", caption: "the texas freeze, as one monitoring office logged it. where were you? #arg #unfiction #texas #powergrid #history" },
+  { day: "2017-08-21", find: /eclipse/, hook: "21 AUG 2017.<br>THE ECLIPSE.", caption: "the 2017 eclipse, as the power grid saw it. logged by one monitoring office. where did you watch it? #arg #unfiction #eclipse #history" },
+  { day: "2011-03-11", find: /tsunami/, hook: "11 MAR 2011.<br>TSUNAMI BULLETIN.", caption: "the night of the japan earthquake, logged by one monitoring office. where were you? #arg #unfiction #tsunami #history" },
+  { day: "2024-04-08", find: /eclipse/, hook: "08 APR 2024.<br>THE ECLIPSE.", caption: "the 2024 eclipse crossing the power grid, logged by one monitoring office. where did you watch it? #arg #unfiction #eclipse #history" }
 ];
 // Resource pages.
 export const RESOURCES = [
@@ -375,18 +375,18 @@ export const SAT_POOL = [
 ];
 
 export const SUN_POOL = [
-  D(board("board-1998", 1998, "OPERATIONS BEGIN", "THE BULLETIN BOARD.<br>1998.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
-  D(board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."), "WHAT HAPPENED AT<br>MIDNIGHT? LOGGED.", "/watch/?year=2000&date=2000-01-01"),
-  D(board("board-2001", 2001, "BADGE PHOTOGRAPHS", "BADGE PHOTOS.<br>FRIDAY 26 OCTOBER.", "the 2001 bulletin board at oer. new badges for everyone."), "EVERY FACE ON<br>STAFF IN 2001.", "/hr/?view=wall&year=2001"),
-  D(Object.assign(ticket("tkt-ttya01", "TT-2013-0098", "NO PORT. NO OWNER.<br>IT STILL ANSWERS.", "a 2013 trouble ticket from oer engineering. closed, referred."), { stop: "WORK LOG" }), SEE, "/support/?t=TT-2013-0098"),
-  D(office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }), "WHO CALLS YOU?<br>PICK ANY YEAR.", "/hr/?view=phone"),
-  D(Object.assign(drawing("drw-rck01", "RCK-01", "ROW A.<br>RETAINED, POWERED.", "rack elevations, row a, every revision since 1997."), { whole: true }), SEE, "/maintenance/?view=register&doc=RCK-01"),
-  D(board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."), "TWO PCS DIDN'T<br>GET THE MEMO.", "/support/?t=TT-2007-0028"),
-  D({ id: "wiki-deleted", kind: "page", url: "/wiki/?a=row-a-retained-racks", start: "h2", hook: "THIS PAGE HAS<br>BEEN DELETED.", sub: "OER // OPERATIONS WIKI", caption: "a page from the oer operations wiki. " + WIKI + " #arg #unfiction #internetmystery #lostmedia" }, SEE, "/wiki/?a=row-a-retained-racks"),
   D(term("term-who", [["who", 4.4], ["date", 3.8]], "GUEST ACCESS.<br>WHO ELSE IS ON?", "NEXUS // GUEST ACCESS OPEN", "the nexus server still answers. guest access still works."), SEE, "/terminal/"),
+  D(board("board-1998", 1998, "OPERATIONS BEGIN", "THE BULLETIN BOARD.<br>1998.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
+  D(term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."), SEE, "/terminal/"),
+  D(board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."), "WHAT HAPPENED AT<br>MIDNIGHT? LOGGED.", "/watch/?year=2000&date=2000-01-01"),
+  D(office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }), "WHO CALLS YOU?<br>PICK ANY YEAR.", "/hr/?view=phone"),
+  D(Object.assign(ticket("tkt-ttya01", "TT-2013-0098", "NO PORT. NO OWNER.<br>IT STILL ANSWERS.", "a 2013 trouble ticket from oer engineering. closed, referred."), { stop: "WORK LOG" }), SEE, "/support/?t=TT-2013-0098"),
+  D(board("board-2001", 2001, "BADGE PHOTOGRAPHS", "BADGE PHOTOS.<br>FRIDAY 26 OCTOBER.", "the 2001 bulletin board at oer. new badges for everyone."), "EVERY FACE ON<br>STAFF IN 2001.", "/hr/?view=wall&year=2001"),
+  D(board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."), "TWO PCS DIDN'T<br>GET THE MEMO.", "/support/?t=TT-2007-0028"),
+  D(Object.assign(drawing("drw-rck01", "RCK-01", "ROW A.<br>RETAINED, POWERED.", "rack elevations, row a, every revision since 1997."), { whole: true }), SEE, "/maintenance/?view=register&doc=RCK-01"),
   D(board("board-2011", 2011, "THERMOSTAT", "SWEATERS ARE IN<br>THE SUPPLY ROOM.", "the 2011 bulletin board at oer. the thermostat is set for the equipment."), "THE THERMOSTAT<br>FORM IS STAMPED...", "/tools/document/?doc=HR-93"),
   D(office("org-chart", "org", "WHO REPORTS<br>TO WHOM.", "ORG CHART", "the oer org chart."), "173 PEOPLE.<br>EVERY FILE IS OPEN.", "/hr/?view=directory"),
-  D(term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."), SEE, "/terminal/"),
+  D({ id: "wiki-deleted", kind: "page", url: "/wiki/?a=row-a-retained-racks", start: "h2", hook: "THIS PAGE HAS<br>BEEN DELETED.", sub: "OER // OPERATIONS WIKI", caption: "a page from the oer operations wiki. " + WIKI + " #arg #unfiction #internetmystery #lostmedia" }, SEE, "/wiki/?a=row-a-retained-racks"),
   D(board("board-2016", 2016, "REPLY-ALL", "PLEASE CHECK THE<br>RECIPIENT LIST.", "the 2016 bulletin board at oer. reply-all happened."), "WHAT DOES HR-94<br>ASK YOU?", "/tools/document/?doc=HR-94"),
   D(office("contractors", "contractors", "THE CONTRACTORS.<br>WHO ELSE COMES IN.", "CONTRACTORS", "the contractors who keep the oer facility running."), SEE, "/hr/?view=contractors"),
   D(monitor("mon-quake", "quake", "EVERY EARTHQUAKE.<br>LOGGED LIVE.", "EARTHQUAKE", "the oer earthquake monitor. real data, live.", "#earthquake #data"), "THIS IS LIVE.<br>RIGHT NOW.", "/monitor/quake/"),
@@ -1116,6 +1116,13 @@ function weeklyPlan(d, weekNo) {
   }
 }
 
+// The pinned first comment on every post (owner, 2026-12-13): an empty
+// thread puts people off. Flat in-world line + the caption's own address.
+export function pinComment(caption) {
+  const m = /thegreatdarkness\.com\/\S*/.exec(caption || "");
+  return "LOGGED BY THE OER WATCH FLOOR. " + (m ? m[0] : "thegreatdarkness.com");
+}
+
 // days: [{ date, scene, opts }] -> clips + POSTING.txt / .json in dir.
 async function week(browser, first, only, days, dir) {
   const WEEK_OUT = dir || WEEK_OUT_DEFAULT;
@@ -1134,13 +1141,13 @@ async function week(browser, first, only, days, dir) {
     const r = await record(browser, scene, opts, path.join(WEEK_OUT, name));
     const cap = /#/.test(r.caption) ? r.caption : r.caption + " " + TAGS;
     console.log(name + "  " + r.seconds + " s  // " + r.hook.replace(/<br>/g, " "));
-    posts[String(i + 1)] = { name, post: DAYS[d.getUTCDay()] + " " + String(d.getUTCDate()).padStart(2, "0") + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(), hook: r.hook.replace(/<br>/g, " ") + " / " + r.sub, caption: cap, seconds: r.seconds };
+    posts[String(i + 1)] = { name, post: DAYS[d.getUTCDay()] + " " + String(d.getUTCDate()).padStart(2, "0") + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(), hook: r.hook.replace(/<br>/g, " ") + " / " + r.sub, caption: cap, pin: pinComment(cap), seconds: r.seconds };
     fs.writeFileSync(listFile, JSON.stringify(posts, null, 1));
   }
-  const lines = ["OER // SOCIAL CLIPS POSTING LIST", "One video a day, in number order. Same file on TikTok (TikTok Studio, schedules up to 10 days ahead),", "YouTube Shorts (YouTube Studio, schedule) and Instagram Reels (the app's schedule option).", "Copy the caption line as the description.", ""];
+  const lines = ["OER // SOCIAL CLIPS POSTING LIST", "One video a day, in number order. Same file on TikTok (TikTok Studio, schedules up to 10 days ahead),", "YouTube Shorts (YouTube Studio, schedule) and Instagram Reels (the app's schedule option).", "Copy the caption line as the description. After it posts, add the Pin line as the first comment and pin it.", ""];
   Object.keys(posts).sort((a, b) => a - b).forEach((k) => {
     const p = posts[k];
-    lines.push(p.name, "  Post on:   " + p.post, "  On screen: " + p.hook, "  Caption:   " + p.caption, "");
+    lines.push(p.name, "  Post on:   " + p.post, "  On screen: " + p.hook, "  Caption:   " + p.caption, "  Pin:       " + (p.pin || pinComment(p.caption)), "");
   });
   fs.writeFileSync(path.join(WEEK_OUT, "POSTING.txt"), lines.join("\r\n"));
 }
