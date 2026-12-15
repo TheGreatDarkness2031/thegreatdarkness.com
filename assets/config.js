@@ -51,7 +51,7 @@ var TGD_CACHE_URL = "https://oer-data.thegreatdarkness2031.workers.dev/";
 var TGD_CACHE_RPC = ["getEventFeedData", "getSystemLog", "getTgdMonitorPage",
   "getPowerGridRealStatus", "getPowerGridRealHistory", "getQuakeStatus", "getQuakeHistory",
   "getTempViewSummary", "getTempHistHistory", "getMaintenanceLogData", "getWatchLogPage",
-  "getFeedChannels"];
+  "getFeedChannels", "getGuestTickets"];
 var tgdCacheDownUntil_ = 0;
 
 function tgdCacheOn() {

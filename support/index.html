@@ -296,12 +296,27 @@ body { padding: 10px 12px 12px; }
         readMine().forEach(function (m) { if (m.id && !seen[m.id]) list.push({ id: m.id, o: m.o, b: m.b, c: m.c, s: m.s, h: 0 }); });
         resolve(list.filter(function (g) { return /^TT-\d{4}-\d{4}$/.test(g.id); }).map(guestTicket).sort(idOrder));
       }
-      window[cb] = function (a) { finish(a && a.ok && a.result && Array.isArray(a.result.tickets) ? a.result.tickets : []); };
-      tag.onerror = function () { finish([]); };
-      setTimeout(function () { finish([]); }, 8000);
+      // Through the OER DATA RELAY first (2026-12-15: a browser that cannot
+      // reach Apps Script directly saw only the archive tickets), then
+      // Apps Script directly if the relay fails or is slow.
+      var timer = 0;
+      function ask(base, last) {
+        if (tag.parentNode) tag.parentNode.removeChild(tag);
+        tag = document.createElement("script");
+        function fail() {
+          if (done) return;
+          clearTimeout(timer);
+          if (!last && typeof TGD_API_URL !== "undefined" && typeof tgdCacheFailed === "function" && tgdCacheFailed(tag.src)) ask(TGD_API_URL, true);
+          else finish([]);
+        }
+        tag.onerror = fail;
+        timer = setTimeout(fail, last ? 8000 : 6000);
+        tag.src = base + "?rpc=getGuestTickets&args=%5B%5D&callback=" + cb;
+        document.head.appendChild(tag);
+      }
+      window[cb] = function (a) { clearTimeout(timer); finish(a && a.ok && a.result && Array.isArray(a.result.tickets) ? a.result.tickets : []); };
       if (typeof TGD_API_URL === "undefined") { finish([]); return; }
-      tag.src = TGD_API_URL + "?rpc=getGuestTickets&args=%5B%5D&callback=" + cb;
-      document.head.appendChild(tag);
+      ask(typeof tgdDataBase === "function" ? tgdDataBase() : TGD_API_URL, typeof tgdDataBase !== "function" || tgdDataBase() === TGD_API_URL);
     });
     return GUESTS;
   }
