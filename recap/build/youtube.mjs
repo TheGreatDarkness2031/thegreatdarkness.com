@@ -11,6 +11,9 @@
 // Synthetic content: status.containsSyntheticMedia = true (the voice).
 // Writes the video ids into recap/data/<week>.json (youtube,
 // youtubeShort); a video that already has an id is not uploaded again.
+// The vertical short cut is NOT uploaded unless YT_WEEKLY_SHORT is "yes"
+// (owner 2026-12-14: the 34 s summary got 4-24 views on Shorts and dragged
+// the channel down; it stays in the release and on the site).
 // Never prints a token. Exit code 2 = upload failed.
 import fs from "node:fs";
 import path from "node:path";
@@ -94,7 +97,8 @@ async function main() {
     console.log("video uploaded: https://youtu.be/" + v.id + " (" + (v.status && v.status.privacyStatus) + ")");
     await thumbnail(token, v.id, path.join(OUT, base + "-THUMB.png"));
   }
-  if (!data.youtubeShort && fs.existsSync(path.join(OUT, base + "-SHORT.mp4"))) {
+  if (process.env.YT_WEEKLY_SHORT !== "yes") console.log("short cut not uploaded (YT_WEEKLY_SHORT is not yes)");
+  else if (!data.youtubeShort && fs.existsSync(path.join(OUT, base + "-SHORT.mp4"))) {
     const v = await upload(token, path.join(OUT, base + "-SHORT.mp4"), videoBody(data.meta, true, privacy));
     data.youtubeShort = v.id;
     fs.writeFileSync(dataFile, JSON.stringify(data, null, 1) + "\n");
