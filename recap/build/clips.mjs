@@ -1148,7 +1148,8 @@ async function record(browser, scene, opts, mp4) {
   return Object.assign({ scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: n }, info);
 }
 
-export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00";
+// Third line (2026-12-16): the clip names where to go (owner: "do everything else you suggested").
+export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00\nthegreatdarkness.com/map/";
 // The DAILY SHORT's post text: the same title shape as the best clip so far
 // ("210 REAL EVENTS. ONE DAY. // OER EVENT MAP, 01 DEC 2026 #Shorts", 515 views).
 export function dailyShortText(r, day) {

@@ -146,7 +146,10 @@
   function pageName() {
     var t = document.title || "";
     var parts = t.split("//");
-    return (parts.length > 1 ? parts[parts.length - 1] : t.replace(/^The Great Darkness\s*-\s*/i, "")).trim().toUpperCase();
+    var name = parts.length > 1 ? parts[parts.length - 1] : t.replace(/^The Great Darkness\s*-\s*/i, "");
+    // Monitor titles carry search words after a colon (2026-12-16); the bar keeps the short name.
+    if (/^\/monitor\//.test(location.pathname)) name = name.split(":")[0];
+    return name.trim().toUpperCase();
   }
 
   function pad(n) { return (n > 9 ? "" : "0") + n; }
