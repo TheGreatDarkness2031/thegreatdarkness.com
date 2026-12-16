@@ -439,11 +439,14 @@ const D = (it, line, p) => Object.assign(it, { door: { line, path: ADDR + p }, c
 // The flat line for puzzle starting points (no question, no hint).
 const SEE = "SEE FOR YOURSELF.";
 
+// Hooks (owner, 2026-12-15): a specific odd fact or a question, never a bare
+// label ("THE STAFF HANDBOOK." / "GPS, WATCHED."): labels and dates kept 5-15%
+// watching, "THIS SERVER HASN'T REBOOTED SINCE 1996." 40.7%.
 export const SAT_POOL = [
   D(form("form-hr95", "HR-95", "THERE IS A FORM<br>FOR BIRTHDAY CAKE.", "form hr-95, birthday cake allocation sign-up. every slice accounted for."), "LEAP DAY 2000.<br>WHOSE CAKE?", "/maintenance/?rec=1277"),
   D(wiki("wiki-holidays", "holiday-staffing", "THE WATCH FLOOR<br>NEVER CLOSES.", "holidays and weather days, from the oer operations wiki."), "WHO WORKED<br>CHRISTMAS 1998?", "/watch/?year=1998&date=1998-12-25"),
-  D(drawing("drw-flr002", "FLR-002", "THE WATCH FLOOR.<br>1998 TO 2022.", "the watch floor layout, every revision. crt monitors to an led wall."), "EVERY SEAT HAD A<br>NAME. ANY DAY.", "/schedule/?view=rotation"),
-  D(form("form-hr97", "HR-97", "THERE IS A FORM<br>FOR THE COFFEE POT.", "form hr-97, coffee pot incident report. the burner was replaced twice."), "HOW MANY POTS A<br>DAY? IT'S LOGGED.", "/maintenance/?rec=27"),
+  D(drawing("drw-flr002", "FLR-002", "CRT MONITORS TO<br>AN LED WALL.", "the watch floor layout, every revision. crt monitors to an led wall."), "EVERY SEAT HAD A<br>NAME. ANY DAY.", "/schedule/?view=rotation"),
+  D(form("form-hr97", "HR-97", "THE COFFEE BURNER<br>WAS REPLACED TWICE.", "form hr-97, coffee pot incident report. the burner was replaced twice."), "HOW MANY POTS A<br>DAY? IT'S LOGGED.", "/maintenance/?rec=27"),
   D(wiki("wiki-generator", "generator-test", "ONCE A MONTH.<br>NEVER AT TURNOVER.", "the monthly generator test, from the oer operations wiki."), "HOW DID THE FIRST<br>MONTHLY TEST GO?", "/maintenance/?rec=173"),
   D(Object.assign(ticket("tkt-usb", "TT-2009-0008", "THE USB STICK<br>DOES NOTHING.", "a 2009 trouble ticket from the oer watch floor. closed, no fault."), { stop: "WORK LOG" }), "CLOSED, NO FAULT.<br>READ THE WORK LOG.", "/support/?t=TT-2009-0008"),
   D(form("form-hr94", "HR-94", "THERE IS A FORM<br>FOR REPLY-ALL.", "form hr-94, reply-all incident report."), "IT HAPPENED AGAIN<br>IN 2016.", "/hr/?view=board&year=2016"),
@@ -472,7 +475,7 @@ export const SAT_POOL = [
 
 export const SUN_POOL = [
   D(term("term-who", [["who", 4.4], ["date", 3.8]], "GUEST ACCESS.<br>WHO ELSE IS ON?", "NEXUS // GUEST ACCESS OPEN", "the nexus server still answers. guest access still works."), SEE, "/terminal/"),
-  D(board("board-1998", 1998, "OPERATIONS BEGIN", "THE BULLETIN BOARD.<br>1998.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
+  D(board("board-1998", 1998, "OPERATIONS BEGIN", "DAY ONE ON THE<br>BULLETIN BOARD.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
   D(term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."), SEE, "/terminal/"),
   D(board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."), "WHAT HAPPENED AT<br>MIDNIGHT? LOGGED.", "/watch/?year=2000&date=2000-01-01"),
   D(office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }), "WHO CALLS YOU?<br>PICK ANY YEAR.", "/hr/?view=phone"),
@@ -481,21 +484,21 @@ export const SUN_POOL = [
   D(board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."), "TWO PCS DIDN'T<br>GET THE MEMO.", "/support/?t=TT-2007-0028"),
   D(Object.assign(drawing("drw-rck01", "RCK-01", "ROW A.<br>RETAINED, POWERED.", "rack elevations, row a, every revision since 1997."), { whole: true }), SEE, "/maintenance/?view=register&doc=RCK-01"),
   D(board("board-2011", 2011, "THERMOSTAT", "SWEATERS ARE IN<br>THE SUPPLY ROOM.", "the 2011 bulletin board at oer. the thermostat is set for the equipment."), "THE THERMOSTAT<br>FORM IS STAMPED...", "/tools/document/?doc=HR-93"),
-  D(office("org-chart", "org", "WHO REPORTS<br>TO WHOM.", "ORG CHART", "the oer org chart."), "173 PEOPLE.<br>EVERY FILE IS OPEN.", "/hr/?view=directory"),
+  D(office("org-chart", "org", "173 PEOPLE.<br>EVERY FILE IS OPEN.", "ORG CHART", "the oer org chart."), "FIND ANYONE.<br>READ THEIR FILE.", "/hr/?view=directory"),
   D({ id: "wiki-deleted", kind: "page", url: "/wiki/?a=row-a-retained-racks", start: "h2", hook: "THIS PAGE HAS<br>BEEN DELETED.", sub: "OER // OPERATIONS WIKI", caption: "a page from the oer operations wiki. " + WIKI + " #arg #unfiction #internetmystery #lostmedia" }, SEE, "/wiki/?a=row-a-retained-racks"),
   D(board("board-2016", 2016, "REPLY-ALL", "PLEASE CHECK THE<br>RECIPIENT LIST.", "the 2016 bulletin board at oer. reply-all happened."), "WHAT DOES HR-94<br>ASK YOU?", "/tools/document/?doc=HR-94"),
   D(office("contractors", "contractors", "THE CONTRACTORS.<br>WHO ELSE COMES IN.", "CONTRACTORS", "the contractors who keep the oer facility running."), SEE, "/hr/?view=contractors"),
   D(monitor("mon-quake", "quake", "EVERY EARTHQUAKE.<br>LOGGED LIVE.", "EARTHQUAKE", "the oer earthquake monitor. real data, live.", "#earthquake #data"), "THIS IS LIVE.<br>RIGHT NOW.", "/monitor/quake/"),
   D(board("board-2023", 2023, "BREAK ROOM", "THE MUSTARD DID NOT<br>MAKE THE MOVE.", "the 2023 bulletin board at oer. a new break room refrigerator."), "HOW LONG WAS THE<br>MUSTARD THERE?", "/tools/document/?doc=HR-92"),
-  D(office("handbook", "handbook", "THE STAFF<br>HANDBOOK.", "HANDBOOK", "the oer staff handbook."), "NO FOOD AT THE<br>CONSOLES. EXCEPT...", "/maintenance/?rec=601"),
-  D(monitor("mon-spacewx", "spacewx", "THE SUN,<br>WATCHED.", "SPACE WEATHER", "the oer space weather monitor. real data, live.", "#spaceweather #sun"), "THE SUN TODAY.<br>LIVE.", "/monitor/spacewx/"),
+  D(office("handbook", "handbook", "READ THIS BEFORE<br>YOUR FIRST WATCH.", "HANDBOOK", "the oer staff handbook."), "NO FOOD AT THE<br>CONSOLES. EXCEPT...", "/maintenance/?rec=601"),
+  D(monitor("mon-spacewx", "spacewx", "SOMEONE IS STILL<br>WATCHING THE SUN.", "SPACE WEATHER", "the oer space weather monitor. real data, live.", "#spaceweather #sun"), "THE SUN TODAY.<br>LIVE.", "/monitor/spacewx/"),
   D(board("board-2002", 2002, "REPORT COVER SHEETS", "THE REVISED<br>COVER SHEET.", "the 2002 bulletin board at oer. report cover sheets, rev. 3."), "WHAT CHANGED IN<br>REV. 3? READ IT.", "/tools/document/?doc=HR-90"),
-  D({ id: "schedule", kind: "page", url: "/schedule/", hook: "THE WATCH SCHEDULE.<br>RED AND BLUE.", sub: "OER // WATCH SCHEDULE", caption: "two crews, day and night, every day of the year. thegreatdarkness.com/schedule/ #arg #unfiction #internetmystery #shiftwork" }, "WHO WAS ON WATCH<br>ON YOUR BIRTHDAY?", "/schedule/?view=rotation"),
+  D({ id: "schedule", kind: "page", url: "/schedule/", hook: "WHO WAS ON WATCH<br>ON YOUR BIRTHDAY?", sub: "OER // WATCH SCHEDULE", caption: "two crews, day and night, every day of the year. thegreatdarkness.com/schedule/ #arg #unfiction #internetmystery #shiftwork" }, "PICK ANY DATE.", "/schedule/?view=rotation"),
   D(monitor("mon-volcano", "volcano", "EVERY VOLCANO<br>ON WATCH.", "VOLCANIC", "the oer volcano monitor. real data, live.", "#volcano #data"), "WHICH ONES ARE<br>ON WATCH NOW?", "/monitor/volcano/"),
   D(board("board-2004", 2004, "NORTH LOT RESEALING", "NORTH LOT CLOSED.<br>24-25 JULY.", "the 2004 bulletin board at oer."), "WHO GETS THE<br>SPACE? SEE HR-98.", "/tools/document/?doc=HR-98"),
   D(monitor("mon-neo", "neo", "ROCKS PASSING<br>EARTH. LOGGED.", "NEAR-EARTH", "the oer near-earth object monitor. real data, live.", "#asteroid #space"), "WHAT PASSES EARTH<br>THIS WEEK?", "/monitor/neo/"),
-  D({ id: "floor", kind: "page", url: "/floor/", hook: "THE WATCH WALL.<br>LIVE.", sub: "OER // WATCH FLOOR", caption: "the oer watch wall: every monitor, live. thegreatdarkness.com/floor/ #arg #unfiction #data #weather" }, "EVERY MONITOR.<br>LIVE.", "/floor/"),
-  D(monitor("mon-gps", "gps", "GPS,<br>WATCHED.", "GPS / NAV", "the oer gps monitor. real data, live.", "#gps #space"), "IS GPS OK<br>RIGHT NOW?", "/monitor/gps/"),
+  D({ id: "floor", kind: "page", url: "/floor/", hook: "EVERY SCREEN HERE<br>IS REAL DATA.", sub: "OER // WATCH FLOOR", caption: "the oer watch wall: every monitor, live. thegreatdarkness.com/floor/ #arg #unfiction #data #weather" }, "EVERY MONITOR.<br>LIVE.", "/floor/"),
+  D(monitor("mon-gps", "gps", "IS GPS OK<br>RIGHT NOW?", "GPS / NAV", "the oer gps monitor. real data, live.", "#gps #space"), "THIS IS LIVE.<br>RIGHT NOW.", "/monitor/gps/"),
   D(monitor("mon-wildfire", "wildfire", "EVERY WILDFIRE.<br>LOGGED LIVE.", "WILDFIRE", "the oer wildfire monitor. real data, live.", "#wildfire #data"), "WHAT'S BURNING<br>RIGHT NOW?", "/monitor/wildfire/")
 ];
 
