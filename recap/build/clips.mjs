@@ -220,6 +220,40 @@ export function focusTags(label, card) {
   }
   return Array.from(new Set(tags)).join(" ");
 }
+// The daily Short's hook (owner, 2026-12-15: "lead with the biggest event"):
+// the contact the clip zooms into, in two short lines, read from its map card.
+// The day's count drops to the small line. The same "N REAL EVENTS. ONE DAY."
+// every morning had people swiping away (stayed 20% -> 8% by 13 Dec).
+// mon = the card's monitor name (map source label), label = its contact line,
+// rows = [[KEY, value], ...] from the card. Returns "" when nothing fits.
+const UP = (t) => String(t || "").replace(/\s+/g, " ").trim().toUpperCase();
+export function mapHeadline(mon, label, rows) {
+  const row = {}; (rows || []).forEach((r) => { if (r && r.length >= 2) row[UP(r[0])] = UP(r[1]); });
+  const m = UP(mon).split(":")[0].trim(), L = UP(label), parts = L.split("//").map((x) => x.trim()).filter(Boolean);
+  const two = (a, b) => a && b ? a.replace(/\.$/, "") + ".<br>" + b.replace(/\.$/, "") + "." : a ? a.replace(/\.$/, "") + "." : "";
+  if (!L) return "";
+  if (m === "SEVERE WX") {
+    const area = (row.AREA || "").split(";")[0].trim();
+    return two(row.WARNING || L, area);
+  }
+  if (m === "EARTHQUAKE") {
+    const mag = (row.MAGNITUDE || parts[0] || "").replace(/^M?/, "M");
+    const place = row.PLACE || parts[1] || "";
+    const near = / OF (.+)$/.exec(place);
+    return two(mag + " EARTHQUAKE", near ? "NEAR " + near[1] : place);
+  }
+  if (m === "TEMP DEV") {
+    const dev = /([+-])\s*([\d.]+)\s*F/.exec(row.DEVIATION || parts[1] || "");
+    if (!dev) return two(parts[0], parts[1]);
+    return two(parts[0] || row.LOCATION, Math.round(Number(dev[2])) + " F " + (dev[1] === "-" ? "BELOW" : "ABOVE") + " NORMAL");
+  }
+  if (m === "POWER GRID") return two(parts[0], (parts[1] || "").replace(/ VS FORECAST$/, ""));
+  if (m === "TRANSPORT") return parts.length >= 3 ? two(parts[1], parts.slice(2).join(" ").replace(/^[A-Z0-9]{3,4} \((.+)\)$/, "$1")) : two(parts[0], parts[1]);
+  if (m === "NETWORK") return two("INTERNET OUTAGE", row.REGION || L.replace(/ OUTAGE$/, ""));
+  if (m === "AI INCIDENT") return row["PROVIDER STATUS"] ? two(row.PROVIDER || parts[0].split(" ")[0], row["PROVIDER STATUS"]) : two((row.PROVIDER || parts[0].split(" ")[0]) + " AI OUTAGE", "");
+  if (m === "VOLCANIC") return two("VOLCANO", parts[0]);
+  return two(parts[0], parts[1]);
+}
 const LEVEL_RANK = { CRITICAL: 4, ELEVATED: 3, WATCH: 2, NOMINAL: 1 };
 async function radarContacts(page) {
   const n = await page.locator(".radar-contact").count();
@@ -250,6 +284,55 @@ async function radarContacts(page) {
     out.push(s);
   }
   return out;
+}
+
+// The event map's worst single contact on screen (ELEVATED+ first), else any
+// single; remembers its map position in window.__clipAt for the zoom.
+// Returns its aria-label (or true), false when the map has none.
+function pickMapTarget(page) {
+  return page.evaluate(() => {
+        const all = Array.from(document.querySelectorAll("#blips .blip"));
+        const one = all.filter((b) => / 1 contact,/.test(b.getAttribute("aria-label") || ""));
+        const lab = (b) => b.getAttribute("aria-label") || "";
+        const rank = (b) => /CRITICAL/.test(lab(b)) ? 3 : /ELEVATED/.test(lab(b)) ? 2 : /WATCH/.test(lab(b)) ? 1 : 0;
+        const svg = document.getElementById("mapSvg").getBoundingClientRect();
+        const inside = (b) => { const r = b.getBoundingClientRect(); return r.top > svg.top + 20 && r.bottom < svg.bottom - 20 && r.left > svg.left + 20 && r.right < svg.right - 20; };
+        const pool = (one.length ? one : all).filter(inside);
+        pool.sort((a, b) => rank(b) - rank(a));
+        const b = pool[0];
+        if (!b) return false;
+        // Map position (a zoom step redraws every dot, so no marker survives).
+        const c = b.querySelectorAll("circle")[1];
+        window.__clipAt = { cx: c.getAttribute("cx"), cy: c.getAttribute("cy") };
+        return lab(b) || true;
+    });
+}
+// Opens the remembered contact's card, waits for its rows, reads it, closes it.
+async function readMapCard(page) {
+  const open = () => page.evaluate(() => {
+    const at = window.__clipAt;
+    const b = at && Array.from(document.querySelectorAll("#blips .blip")).find((g) => { const c = g.querySelectorAll("circle")[1]; return c && c.getAttribute("cx") === at.cx && c.getAttribute("cy") === at.cy; });
+    if (b) b.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    return !!b;
+  });
+  if (!(await open())) return null;
+  let card = null;
+  for (let i = 0; i < 30 && !card; i++) {
+    await sleep(200);
+    card = await page.evaluate(() => {
+      const d = document.getElementById("detail");
+      if (!d || d.hidden || !d.querySelector(".kv")) return null;
+      const head = d.querySelector(".dh span"), ct = d.querySelector(".ct"), lv = ct && ct.querySelector("span");
+      return {
+        mon: head ? head.textContent : "",
+        label: ct ? ct.textContent.slice(lv ? lv.textContent.length : 0).trim() : "",
+        rows: Array.from(d.querySelectorAll(".kv")).map((k) => [k.querySelector("span").textContent, k.querySelector("b").textContent])
+      };
+    });
+  }
+  await page.evaluate(() => { const x = document.querySelector("#detail [data-close]"); if (x) x.click(); });
+  await sleep(200);
+  return card;
 }
 
 // ---------------------------------------------------------------- 2026-12-07 series
@@ -523,12 +606,24 @@ const SCENES = {
         const m = /(\d[\d,]*)\s+CONTACTS/.exec(document.body.innerText);
         return m ? m[1] : "";
       });
-      const hook = opts.zoom && wk ? "THE WORST OF " + (total ? total + " " : "") + "<br>REAL EVENTS. ONE WEEK." :
+      let hook = opts.zoom && wk ? "THE WORST OF " + (total ? total + " " : "") + "<br>REAL EVENTS. ONE WEEK." :
         (total ? total + " REAL EVENTS." : "REAL EVENTS.") + (wk ? " ONE WEEK." : " ONE DAY.");
-      const sub = (wk ? "EVENT MAP // " + wk.text.replace(/ [0-9]{4}$/, "") + " - " + y.text : "OER // EVENT MAP // " + y.text);
-      await caption(page, hook, sub);
+      let sub = (wk ? "EVENT MAP // " + wk.text.replace(/ [0-9]{4}$/, "") + " - " + y.text : "OER // EVENT MAP // " + y.text);
       await page.evaluate(() => { const w = document.getElementById("mapWrap") || document.getElementById("mapSvg"); if (w) w.scrollIntoView({ block: "center" }); window.scrollBy(0, 20); });
       await sleep(500);
+      // The day clip leads with the contact it zooms into (mapHeadline): pick
+      // it and read its card now, off camera (nothing is recorded before hold).
+      let lead = null;
+      if (!wk) {
+        lead = await pickMapTarget(page);
+        const c = lead ? await readMapCard(page) : null;
+        const h = c ? mapHeadline(c.mon, c.label, c.rows) : "";
+        if (h) {
+          hook = h;
+          sub = (total ? "ONE OF " + total + " REAL EVENTS" : "REAL EVENTS") + " // " + y.text.replace(/ [0-9]{4}$/, "");
+        }
+      }
+      await caption(page, hook, sub);
       // The week: the whole map and its counts, nothing else (owner, 2026-12-02:
       // "the map with the weekly counts and that's it").
       if (wk && !opts.zoom) {
@@ -536,22 +631,7 @@ const SCENES = {
         return { hook, sub, caption: "every real event one monitoring office logged across the US, " + (wk.text + " to " + y.text).toLowerCase() + ". quakes, storms, the power grid. #arg #unfiction #map #earthquake #weather" };
       }
       // The worst single contact on screen (ELEVATED+ first), else any single.
-      const target = await page.evaluate(() => {
-        const all = Array.from(document.querySelectorAll("#blips .blip"));
-        const one = all.filter((b) => / 1 contact,/.test(b.getAttribute("aria-label") || ""));
-        const lab = (b) => b.getAttribute("aria-label") || "";
-        const rank = (b) => /CRITICAL/.test(lab(b)) ? 3 : /ELEVATED/.test(lab(b)) ? 2 : /WATCH/.test(lab(b)) ? 1 : 0;
-        const svg = document.getElementById("mapSvg").getBoundingClientRect();
-        const inside = (b) => { const r = b.getBoundingClientRect(); return r.top > svg.top + 20 && r.bottom < svg.bottom - 20 && r.left > svg.left + 20 && r.right < svg.right - 20; };
-        const pool = (one.length ? one : all).filter(inside);
-        pool.sort((a, b) => rank(b) - rank(a));
-        const b = pool[0];
-        if (!b) return false;
-        // Map position (a zoom step redraws every dot, so no marker survives).
-        const c = b.querySelectorAll("circle")[1];
-        window.__clipAt = { cx: c.getAttribute("cx"), cy: c.getAttribute("cy") };
-        return lab(b) || true;
-      });
+      const target = lead || await pickMapTarget(page);
       await hold(1.6);
       const where = () => page.evaluate(() => {
         const at = window.__clipAt, svg = document.getElementById("mapSvg");
@@ -1061,7 +1141,10 @@ export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00";
 // ("210 REAL EVENTS. ONE DAY. // OER EVENT MAP, 01 DEC 2026 #Shorts", 515 views).
 export function dailyShortText(r, day) {
   const text = facilityDay(new Date(day + "T18:00:00Z")).text;
-  const title = (r.hook.replace(/<br>/g, " ").trim() + " // OER EVENT MAP, " + text + " #Shorts").slice(0, 100);
+  // Since 2026-12-15 the hook is the lead contact; the count rides in the title.
+  const count = /^ONE OF ([\d,]+) REAL EVENTS/.exec(r.sub || "");
+  const tail = count ? " // ONE OF " + count[1] + " REAL EVENTS, " + text + " #Shorts" : " // OER EVENT MAP, " + text + " #Shorts";
+  const title = (r.hook.replace(/<br>/g, " ").trim() + tail).slice(0, 100);
   return ["TITLE", title, "", "CAPTION", r.caption, ""].join("\r\n");
 }
 
