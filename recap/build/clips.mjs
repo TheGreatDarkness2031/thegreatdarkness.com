@@ -286,8 +286,12 @@ async function radarContacts(page) {
   return out;
 }
 
-// The event map's worst single contact on screen (ELEVATED+ first), else any
-// single; remembers its map position in window.__clipAt for the zoom.
+// The event map contact the day clip leads with (owner, 2026-12-15: "prefer
+// storms and quakes over temperature, also transportation"): a severe weather,
+// earthquake or transportation dot at WATCH or above first, then by level
+// (CRITICAL first); a lone dot before a stack of the same rank. A stack is
+// fine: its card opens on its worst contact (openMapCard). Remembers the dot's
+// map position in window.__clipAt for the zoom.
 // Returns its aria-label (or true), false when the map has none.
 function pickMapTarget(page) {
   return page.evaluate(() => {
@@ -297,8 +301,11 @@ function pickMapTarget(page) {
         const rank = (b) => /CRITICAL/.test(lab(b)) ? 3 : /ELEVATED/.test(lab(b)) ? 2 : /WATCH/.test(lab(b)) ? 1 : 0;
         const svg = document.getElementById("mapSvg").getBoundingClientRect();
         const inside = (b) => { const r = b.getBoundingClientRect(); return r.top > svg.top + 20 && r.bottom < svg.bottom - 20 && r.left > svg.left + 20 && r.right < svg.right - 20; };
-        const pool = (one.length ? one : all).filter(inside);
-        pool.sort((a, b) => rank(b) - rank(a));
+        const lead = (b) => rank(b) < 1 ? 0 : /^(SEVERE WX|EARTHQUAKE):/.test(lab(b)) ? 20 : /^TRANSPORT:/.test(lab(b)) ? 10 : 0;
+        const lone = (b) => one.indexOf(b) >= 0 ? 0.5 : 0;
+        const score = (b) => lead(b) + rank(b) + lone(b);
+        const pool = all.filter(inside);
+        pool.sort((a, b) => score(b) - score(a));
         const b = pool[0];
         if (!b) return false;
         // Map position (a zoom step redraws every dot, so no marker survives).
@@ -307,15 +314,21 @@ function pickMapTarget(page) {
         return lab(b) || true;
     });
 }
-// Opens the remembered contact's card, waits for its rows, reads it, closes it.
-async function readMapCard(page) {
-  const open = () => page.evaluate(() => {
+// Clicks the remembered dot; a stack opens as a list, so its first row (the
+// stack's worst contact: the map sorts each stack worst first) is clicked too.
+async function openMapCard(page) {
+  const ok = await page.evaluate(() => {
     const at = window.__clipAt;
     const b = at && Array.from(document.querySelectorAll("#blips .blip")).find((g) => { const c = g.querySelectorAll("circle")[1]; return c && c.getAttribute("cx") === at.cx && c.getAttribute("cy") === at.cy; });
     if (b) b.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     return !!b;
   });
-  if (!(await open())) return null;
+  if (ok) await page.evaluate(() => { const r = document.querySelector("#detail .pick"); if (r) r.click(); });
+  return ok;
+}
+// Opens the remembered contact's card, waits for its rows, reads it, closes it.
+async function readMapCard(page) {
+  if (!(await openMapCard(page))) return null;
   let card = null;
   for (let i = 0; i < 30 && !card; i++) {
     await sleep(200);
@@ -645,11 +658,7 @@ const SCENES = {
           const p = await where();
           if (p) await page.evaluate((p) => { const s = document.getElementById("mapSvg"); if (s) s.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -9, clientX: p.x, clientY: p.y })); }, p);
         });
-        await page.evaluate(() => {
-          const at = window.__clipAt;
-          const b = Array.from(document.querySelectorAll("#blips .blip")).find((g) => { const c = g.querySelectorAll("circle")[1]; return c && c.getAttribute("cx") === at.cx && c.getAttribute("cy") === at.cy; });
-          if (b) b.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        });
+        await openMapCard(page);
         mark("open");
         await sleep(1500);  // the card reads that one Event Log entry
         // The card opens under the map: bring it up, keeping the zoomed dot in view.
