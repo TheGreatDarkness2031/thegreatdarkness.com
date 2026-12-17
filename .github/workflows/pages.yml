@@ -224,6 +224,17 @@ jobs:
           const inMap = new Set([...fs.readFileSync("sitemap.xml", "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]));
           const files = new Set();
           (ev.commits || []).forEach((c) => [].concat(c.added || [], c.modified || []).forEach((f) => files.add(f)));
+          // 2026-12-17: the push details came back without file lists, so every
+          // push said "No sitemap pages changed". Ask git for the changed files.
+          if (!files.size && ev.before && ev.after && !/^0+$/.test(ev.before)) {
+            try {
+              const cp = require("child_process");
+              cp.execSync("git fetch --no-tags --depth=1 origin " + ev.before, { stdio: "ignore" });
+              cp.execSync("git diff --name-only --diff-filter=AM " + ev.before + " " + ev.after, { encoding: "utf8" })
+                .split("\n").filter(Boolean).forEach((f) => files.add(f));
+            } catch (e) { console.log("Changed files not readable from git."); }
+          }
+          console.log("Changed files: " + files.size);
           const urls = [...files].filter((f) => /(^|\/)index\.html$/.test(f))
             .map((f) => SITE + "/" + f.replace(/index\.html$/, ""))
             .filter((u) => inMap.has(u));
