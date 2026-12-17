@@ -153,9 +153,9 @@
     var nav = el("div", "orient-nav");
     var prev = el("button", "orient-btn", "[ << PREVIOUS ]");
     var last = at + 1 >= path.length;
-    // The path ends on the live watch floor (2026-12-17), not back at record 1.
-    var next = last ? el("a", "orient-btn", "[ ENTER THE WATCH FLOOR >> ]") : el("button", "orient-btn", "[ NEXT >> ]");
-    if (last) next.href = "/floor/";
+    // The path ends at the NEXUS terminal (2026-12-17), not back at record 1.
+    var next = last ? el("a", "orient-btn", "[ NEXUS TERMINAL // LOG IN AS GUEST >> ]") : el("button", "orient-btn", "[ NEXT >> ]");
+    if (last) next.href = "/terminal/";
     var open = el("a", "orient-go", "[ OPEN IN THE LOG ]");
     prev.type = "button";
     if (!last) next.type = "button";
@@ -192,6 +192,18 @@
         if ($("orientRec")) $("orientRec").hidden = true;
         at = 0;
         renderReader();
+      });
+    }
+    // The LAST WATCH LOG ENTRY box (2026-12-17) opens the reading path
+    // right here instead of the log's filter screen; without scripts it
+    // still links to that day in the watch log.
+    var lastBox = document.querySelector(".last-entry");
+    if (lastBox && begin && path.length) {
+      lastBox.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (!begin.hidden) begin.click();
+        var reader = $("orientReader");
+        if (reader) reader.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
     var leave = $("passLeave");

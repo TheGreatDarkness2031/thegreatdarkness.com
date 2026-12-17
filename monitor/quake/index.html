@@ -705,19 +705,17 @@ function updateQuakeStatus(result) {
             "statusDetails"
         );
 
+    // 2026-12-17: the big line is the current status; a big "M5.7" over
+    // "NOMINAL" read as a contradiction. The strongest quake is named below.
     statusValue.textContent =
-        isFinite(highestMagnitude)
-            ? "M" +
-              highestMagnitude.toFixed(1)
-            : "M--";
+        status;
 
     statusValue.className =
         "status-value " +
         getStatusClass(status);
 
     statusText.textContent =
-        "CURRENT STATUS: " +
-        status;
+        "SEISMIC ACTIVITY // CURRENT STATUS";
 
     statusText.className =
         "status-text " +
@@ -1175,14 +1173,6 @@ function renderQuakeEvents(events) {
                 "USGS ID: " +
                 escapeHtml(
                     event.eventId || ""
-                ) +
-                " // RADAR: " +
-                escapeHtml(
-                    event.radarReported || "NO"
-                ) +
-                " // GUESTBOOK: " +
-                escapeHtml(
-                    event.guestbookReported || "NO"
                 ) +
                 "</div>";
 

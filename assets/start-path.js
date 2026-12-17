@@ -9,10 +9,12 @@
 // 2026-12-17: the path opens on the last watch (outside evaluations: the
 // 1996 study-phase records lost first-time visitors by record 3). The
 // founding records stay in the logs and BROWSE RECORDS.
+// 2026-12-17: the path is the last watch, in time order (outside evaluations:
+// the 1996 study-phase records lost first-time visitors by record 3; a 1998
+// record in the middle broke the flow). It ends at the NEXUS terminal.
 window.OER_START_PATH = [
-  { log: "watch", id: "202605476" },        // 2026-09-26 06:16 COMM: "Going outside to play."
-  { log: "watch", id: "202605475" },        // 2026-09-26 02:40 COMM: read the first page of the 1998 log
-  { log: "watch", id: "199800001" },        // 1998-04-15 Kowalski: watch log opens (same seat)
+  { log: "watch", id: "202605469" },        // 2026-09-25 16:30 Brooks leaves the tape vault keys
   { log: "watch", id: "202605473" },        // 2026-09-25 21:30 COMM: newest record time, as instructed in July
-  { log: "watch", id: "202605469" }         // 2026-09-25 16:30 Brooks leaves the tape vault keys
+  { log: "watch", id: "202605475" },        // 2026-09-26 02:40 COMM: read the first page of the 1998 log
+  { log: "watch", id: "202605476" }         // 2026-09-26 06:16 COMM: "Going outside to play."
 ];
