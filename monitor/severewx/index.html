@@ -589,7 +589,7 @@ function renderWarningLog(items) {
 
         var time = document.createElement("div");
         time.className = "event-time";
-        time.textContent = (item.issued ? "ISSUED " + item.issued + (lines[2] ? " // " : "") : "") + (lines[2] || "");
+        time.textContent = (item.issued ? "ISSUED " + item.issued + (window.oerMonitorTime && oerMonitorTime.zoneName ? " " + oerMonitorTime.zoneName() : "") + (lines[2] ? " // " : "") : "") + (lines[2] || "");
 
         var status = document.createElement("div");
         status.className = statusClass(level);

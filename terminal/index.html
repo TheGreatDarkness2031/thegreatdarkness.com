@@ -3191,8 +3191,13 @@
       function press(word) {
         if (word === "next") { pagerNext(rows() - 1); return; }
         if (word === "q") { pagerQuit(); return; }
+        // Keep the page still (2026-12-17 flow test: the key bar jumped
+        // ~30 px after a key and the next tap missed).
+        var y = window.scrollY;
         input.value = word;
         input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        window.scrollTo(0, y);
+        setTimeout(function() { window.scrollTo(0, y); }, 0);
       }
       function draw() {
         var keys = keysFor(mode), sig = keys.join(",");
