@@ -715,7 +715,9 @@ function updateQuakeStatus(result) {
         getStatusClass(status);
 
     statusText.textContent =
-        "SEISMIC ACTIVITY // CURRENT STATUS";
+        "CURRENT STATUS // QUAKES IN THE LAST " +
+        (Number(result.levelHours) || 6) +
+        " HOURS";
 
     statusText.className =
         "status-text " +

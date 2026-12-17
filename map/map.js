@@ -287,7 +287,7 @@
     $("levels").innerHTML = LEVELS.map(function (n, i) { return '<span class="lv' + i + '">' + n + " " + byLevel[i] + "</span>"; }).join("");
 
     $("mapRange").textContent = win.span + (state.upto !== null && state.upto < win.starts.length - 1 ? " // PLAYBACK " + win.labels[upto] : "");
-    $("mapStatus").textContent = all.length + " CONTACTS" + (built.unplaced ? " // " + built.unplaced + " WITHOUT A MAP POSITION" : "") +
+    $("mapStatus").textContent = all.length + " NEW CONTACTS LOGGED" + (built.unplaced ? " // " + built.unplaced + " WITHOUT A MAP POSITION" : "") +
       (!live() ? "" : win.hourly ? " // LAST 24 HOURS" : " // DAY IN PROGRESS");
     $("mapWrap").classList.remove("loading");
     $("playBtn").hidden = state.range === "day";
