@@ -557,7 +557,8 @@ function renderItems(data) {
     });
 
     // Only when entries really are missing from the list (2026-12-17).
-    if (data.itemsCut && !(Number(data.metric) > 0 && (data.items || []).length >= Number(data.metric))) {
+    var total = parseInt(String(data.value || data.metric || ""), 10);
+    if (data.itemsCut && !(total > 0 && (data.items || []).length >= total)) {
         var more = document.createElement("div");
         more.className = "empty-note";
         more.style.gridColumn = "1 / -1";

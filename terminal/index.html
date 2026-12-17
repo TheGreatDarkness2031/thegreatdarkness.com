@@ -3218,10 +3218,15 @@
         window.scrollTo(0, y);
         setTimeout(function() { window.scrollTo(0, y); }, 0);
       }
+      // Arriving with ?guest=1 the login runs by itself: no keys until it has,
+      // so the key under the finger doesn't change mid-tap (2026-12-17).
+      var autoGuest = /[?&]guest=1\b/.test(location.search);
       function draw() {
+        if (autoGuest && mode === "login") { if (shown !== "wait") { shown = "wait"; taps.textContent = ""; } return; }
         var keys = keysFor(mode), sig = keys.join(",");
         if (sig === shown) return;
         shown = sig;
+        setTimeout(fitTaps, 0);
         taps.textContent = "";
         keys.forEach(function(k) {
           var b = document.createElement("button");
@@ -3241,8 +3246,11 @@
       function fitTaps() {
         try {
           var h = Math.ceil(taps.getBoundingClientRect().height) + 8;
-          if (window.matchMedia("(pointer: coarse)").matches) document.documentElement.style.setProperty("--oer-taps-h", h + "px");
-          else document.documentElement.style.setProperty("--oer-taps-extra", Math.max(0, h - 32) + "px");
+          var root = document.documentElement.style, before = root.cssText;
+          if (window.matchMedia("(pointer: coarse)").matches) root.setProperty("--oer-taps-h", h + "px");
+          else root.setProperty("--oer-taps-extra", Math.max(0, h - 32) + "px");
+          // The screen changed size: roll old lines off again so the prompt stays in view.
+          if (root.cssText !== before && mode !== "pager") roll();
         } catch (e) {}
       }
       fitTaps();
@@ -3253,7 +3261,7 @@
         if (/[?&]guest=1\b/.test(location.search)) {
           var tries = 0, t = setInterval(function() {
             if (mode === "login") { clearInterval(t); press("guest"); draw(); }
-            else if (++tries > 40) clearInterval(t);
+            else if (++tries > 40) { clearInterval(t); autoGuest = false; draw(); }
           }, 150);
         }
       } catch (e) {}
