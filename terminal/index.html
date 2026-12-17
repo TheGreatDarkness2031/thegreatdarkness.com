@@ -3208,6 +3208,7 @@
         return [];
       }
       function press(word) {
+        if (!keysFor(mode).length && mode !== "login") { setTimeout(function() { press(word); draw(); }, 150); return; }
         if (word === "next") { pagerNext(rows() - 1); return; }
         if (word === "q") { pagerQuit(); return; }
         // Keep the page still (2026-12-17 flow test: the key bar jumped
@@ -3224,9 +3225,11 @@
       function draw() {
         if (autoGuest && mode === "login") { if (shown !== "wait") { shown = "wait"; taps.textContent = ""; } return; }
         var keys = keysFor(mode), sig = keys.join(",");
+        // Between states (a command still answering) keep the keys that are
+        // there: an empty bar for a moment swallowed a quick second tap.
+        if (!keys.length && shown && shown !== "wait") return;
         if (sig === shown) return;
         shown = sig;
-        setTimeout(fitTaps, 0);
         taps.textContent = "";
         keys.forEach(function(k) {
           var b = document.createElement("button");
@@ -3238,6 +3241,10 @@
           b.addEventListener("click", function(e) { e.stopPropagation(); if (e.detail === 0) { press(k); draw(); } });
           taps.appendChild(b);
         });
+        // Size the screen around the new keys right away, in the same frame,
+        // so the keys never shift after they appear (2026-12-17: a quick
+        // second tap landed where a key had been a moment before).
+        fitTaps();
       }
       draw();
       setInterval(draw, 400);
