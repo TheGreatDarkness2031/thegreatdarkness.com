@@ -3208,7 +3208,10 @@
           var b = document.createElement("button");
           b.type = "button";
           b.textContent = "[ " + k + " ]";
-          b.addEventListener("click", function(e) { e.stopPropagation(); press(k); draw(); });
+          // Act on pointerdown (2026-12-17: a quick second tap was lost when
+          // the bar shifted between press and release); click stays for keyboards.
+          b.addEventListener("pointerdown", function(e) { e.preventDefault(); e.stopPropagation(); press(k); draw(); });
+          b.addEventListener("click", function(e) { e.stopPropagation(); if (e.detail === 0) { press(k); draw(); } });
           taps.appendChild(b);
         });
       }

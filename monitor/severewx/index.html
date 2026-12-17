@@ -552,7 +552,8 @@ function renderItems(data) {
         grid.appendChild(card);
     });
 
-    if (data.itemsCut) {
+    // Only when entries really are missing from the list (2026-12-17).
+    if (data.itemsCut && !(Number(data.metric) > 0 && (data.items || []).length >= Number(data.metric))) {
         var more = document.createElement("div");
         more.className = "empty-note";
         more.style.gridColumn = "1 / -1";
@@ -589,7 +590,7 @@ function renderWarningLog(items) {
 
         var time = document.createElement("div");
         time.className = "event-time";
-        time.textContent = (item.issued ? "ISSUED " + item.issued + (window.oerMonitorTime && oerMonitorTime.zoneName ? " " + oerMonitorTime.zoneName() : "") + (lines[2] ? " // " : "") : "") + (lines[2] || "");
+        time.textContent = (item.issued ? "LAST UPDATE " + item.issued + (window.oerMonitorTime && oerMonitorTime.zoneName ? " " + oerMonitorTime.zoneName() : "") + (lines[2] ? " // " : "") : "") + (lines[2] || "");
 
         var status = document.createElement("div");
         status.className = statusClass(level);
