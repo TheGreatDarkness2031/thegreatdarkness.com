@@ -1291,9 +1291,12 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // Personnel files continue after the hand-scheduled set (files 0 and 1,
       // 13 and 20 Dec 2026): file 2 in the week of 21 Dec, then one a week.
       const fileNo = 2 + Math.max(0, Math.round((mon - Date.parse("2026-12-21T12:00:00Z")) / (7 * 86400000)));
+      // Watch log days continue after the hand-scheduled set too (LOGS 0-3 ran
+      // 10-21 Dec 2026; 2026-12-16): LOGS 4 in the week of 21 Dec, then one a week.
+      const logNo = 4 + Math.max(0, Math.round((mon - Date.parse("2026-12-21T12:00:00Z")) / (7 * 86400000)));
       const plan = [
         ["map", { week: prev[6], zoom: true }], ["game", { n: weekNo }], ["page", { n: weekNo }],
-        ["log", { n: weekNo }], ["file", { n: fileNo }],
+        ["log", { n: logNo }], ["file", { n: fileNo }],
         poolPick(SAT_POOL, mon, 100), poolPick(SUN_POOL, mon, 140)
       ];
       const from = args[3] ? Date.parse(args[3] + "T12:00:00Z") : mon;
