@@ -115,6 +115,16 @@
          visitor from a clip never has to type a first command. */
       .oer-term-taps { display: none; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
       .oer-term-taps { display: flex; }   /* all screens since 2026-12-17 (flow test) */
+      /* Mouse screens: one compact row so the page still fits the window. */
+      @media (pointer: fine) {
+        .oer-term-taps { gap: 6px; margin-top: 6px; flex-wrap: nowrap; }
+        .oer-term-taps button { padding: 3px 8px; min-width: 0; font-size: 0.78rem; letter-spacing: 0; white-space: nowrap; }
+        .oer-term-taps { align-items: center; }
+        .oer-term-taps button { line-height: 1.2; padding: 2px 7px; }
+        /* The typing hint rides at the end of the key row, so the page keeps fitting. */
+        .oer-term-taps::after { content: "OR CLICK THE SCREEN TO TYPE"; font-size: 0.7rem; letter-spacing: 1px; color: #6f9f6f; white-space: nowrap; }
+        .oer-term-hint { display: none; }
+      }
       .oer-term-taps button {
         background: #001a00; color: #33ff33; border: 1px solid #00aa00;
         font: inherit; font-size: 0.95rem; letter-spacing: 1px; padding: 10px 16px; min-width: 88px;
@@ -160,9 +170,12 @@
   .office-nav a:hover { text-decoration: underline; }
   .office-nav a.on { color: #000; background: #7fd18b; }
   @media (max-width: 600px) { .door-hours { display: none; } .office-nav a { font-size: 11px; } }
-  .oer-term-screen { height: calc(100vh - 245px); min-height: 260px; }
+  /* 245 px of frame + 24 px for the one-row key bar (2026-12-17). */
+  .oer-term-screen { height: calc(100vh - 269px); min-height: 260px; }
   @media (pointer: coarse) {
-    .oer-term-screen { height: calc(100vh - 265px); min-height: 240px; }
+    /* 265 px of frame + room for the tap-key rows (2026-12-17). */
+    .oer-term-screen { height: calc(100vh - 265px - var(--oer-taps-h, 0px)); min-height: 200px; }
+    #oerTermTaps button { padding: 8px 10px; min-width: 0; font-size: 0.85rem; letter-spacing: 0; }
   }
   /* Short windows (a phone held sideways): the 280-300 px floor made the
      page 19 px taller than the window. Fill what is there instead. */
@@ -3217,6 +3230,18 @@
       }
       draw();
       setInterval(draw, 400);
+      // Touch screens: the screen gives up the key bar's height so the
+      // keys stay in view (CSS --oer-taps-h).
+      function fitTaps() {
+        try {
+          if (!window.matchMedia("(pointer: coarse)").matches) return;
+          var h = Math.ceil(taps.getBoundingClientRect().height) + 8;
+          document.documentElement.style.setProperty("--oer-taps-h", h + "px");
+        } catch (e) {}
+      }
+      fitTaps();
+      setInterval(fitTaps, 1000);
+      window.addEventListener("resize", fitTaps);
       // ?guest=1 (the homepage reading path's last button): log in as guest.
       try {
         if (/[?&]guest=1\b/.test(location.search)) {
