@@ -15,7 +15,8 @@
 window.OER_START_PATH = [
   { log: "watch", id: "202605469" },        // 2026-09-25 16:30 Brooks leaves the tape vault keys
   { log: "watch", id: "202605473" },        // 2026-09-25 21:30 COMM: newest record time, as instructed in July
-  { log: "watch", id: "202605475" }         // 2026-09-26 02:40 COMM: read the first page of the 1998 log
+  { log: "watch", id: "202605475" },        // 2026-09-26 02:40 COMM: read the first page of the 1998 log
+  { log: "watch", id: "202605476" }         // 2026-09-26 06:16 COMM: "Going outside to play." (the reader ends where the box began)
 ];
 // (06:16 "Going outside to play." is on the homepage itself; the path stops
 // short of it and hands over to the terminal instead of repeating it.)
