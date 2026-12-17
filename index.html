@@ -11,6 +11,10 @@
   (function () {
     var open = false;
     try { open = !sessionStorage.getItem("oerSessionOpen"); } catch (e) { open = false; }
+    // Phones go straight to the homepage (2026-12-17): on a phone the notice
+    // filled the whole screen and read as a legal wall.
+    // (screen size, not the layout width: this runs before the viewport tag.)
+    try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 820) open = false; } catch (e) {}
     window.OER_ENTRY = open;
     if (open) document.documentElement.classList.add("oer-entry-open");
   })();
@@ -1992,6 +1996,13 @@
   .door { flex-direction: column; gap: 4px; min-height: 64px; }
   .door small { font: normal 11px "Courier New", monospace; color: #9a9a9a; text-decoration: none; letter-spacing: 1px; }
   .door-wide { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .no-phone { display: none; } }
+  /* LAST WATCH LOG ENTRY (2026-12-17): the hook, right under the countdown. */
+  .last-entry { display: block; margin: 18px auto 4px; max-width: 640px; padding: 12px 14px; border: 1px solid #8b3a3a; background: #120606; color: #e8d8c8; text-decoration: none; text-align: left; }
+  .last-entry:hover, .last-entry:focus { background: #1e0909; border-color: #c25050; }
+  .last-entry-head { display: block; font-size: 0.72rem; letter-spacing: 1px; color: #d98080; }
+  .last-entry-text { display: block; margin: 8px 0; font-size: 1rem; line-height: 1.45; color: #f2e6d8; }
+  .last-entry-foot { display: block; font-size: 0.72rem; letter-spacing: 1px; color: #d98080; }
   /* VISITOR PASS (2026-11-23, owner): same box as the directory. */
   .pass-card { text-align: left; font: 12px "Courier New", monospace; letter-spacing: 1px; color: #cfcfcf; line-height: 1.5; }
   .pass-head { padding: 0 2px 8px; border-bottom: 1px dashed #444444; }
@@ -2316,6 +2327,12 @@
           HOURS : MINUTES : SECONDS
         </div>
 
+        <a class="last-entry" href="/watch/?year=2026&amp;date=2026-09-26">
+          <span class="last-entry-head">LAST WATCH LOG ENTRY // 26 SEP 2026 06:16 // WATCH COMM</span>
+          <span class="last-entry-text">"All sources reporting. No calls tonight. Turnover written by hand and left on the Lead desk. Sun up soon. Going outside to play."</span>
+          <span class="last-entry-foot">THE WATCH FLOOR HAS NOT BEEN STAFFED SINCE. // [ READ THE LAST WATCH ]</span>
+        </a>
+
         <div class="addendum-divider"></div>
 
         <div class="late-addendum-note">
@@ -2366,10 +2383,9 @@
           <div class="orient-lead" id="orientLead">
             <a class="orient-btn big" id="orientResume" href="/floor/" hidden>[ RESUME WATCH FLOOR ]</a>
             <button type="button" class="orient-btn big" id="orientBegin">[ BEGIN ORIENTATION ]</button>
-            <div class="rec" id="orientRec">RECOMMENDED FOR FIRST-TIME VISITORS // FIRST RECORDS, 1996-1998</div>
+            <div class="rec" id="orientRec">RECOMMENDED FOR FIRST-TIME VISITORS // THE LAST WATCH, 5 RECORDS</div>
             <div class="orient-reader" id="orientReader" aria-live="polite" hidden></div>
           </div>
-          <div class="pass-paths"><a href="/floor/" id="passFloor">[ ENTER WATCH FLOOR ]</a><a href="/wiki/?a=records-index">[ BROWSE RECORDS ]</a></div>
           <div class="pass-sub">PERMITTED AREAS</div>
           <ul class="pass-areas">
             <li><a href="/floor/">WATCH FLOOR</a><span>RADAR, MONITORS, EVENT FEED</span></li>
@@ -2563,7 +2579,7 @@
           </strong>
         </div>
 
-        <div class="system-info-line">
+        <div class="system-info-line no-phone">
           RECOMMENDED DISPLAY:
           <strong>
             800 x 600 OR GREATER
@@ -2635,14 +2651,16 @@
 
     <!-- Outside the fiction (owner 2026-11-28): the project links in one plain strip
          near the bottom, apart from the in-world page; the arcade is the BREAK ROOM door. -->
+    <style>.project-small { margin-top: 8px; text-align: center; font-size: 11px; letter-spacing: 1px; color: #888; } .project-small a { color: #9a9a9a; }</style>
     <nav class="project-strip" aria-label="About this project">
       <div class="project-strip-title">ABOUT THIS PROJECT</div>
       <div class="main-nav">
         <a href="/whatisit/" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">WHAT IT IS</span></a>
         <a href="/share/" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">SHARE</span></a>
-        <a href="/merch/" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">GET THE MERCH</span></a>
-        <a href="https://ko-fi.com/thegreatdarkness" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">SUPPORT THIS PROJECT</span></a>
       </div>
+      <!-- 2026-12-17: merch and support as small text, not boxes (an outside
+           evaluation read the big boxes as a cash grab before the hook). -->
+      <div class="project-small"><a href="/merch/" target="_blank" rel="noopener noreferrer">merch</a> &middot; <a href="https://ko-fi.com/thegreatdarkness" target="_blank" rel="noopener noreferrer">support this project</a></div>
     </nav>
 
     <section class="counter-footer">

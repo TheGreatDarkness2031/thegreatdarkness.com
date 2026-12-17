@@ -14,11 +14,11 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Live U.S. earthquake monitor. USGS earthquake reports with magnitude, depth and location, sorted into eight seismic sectors. OER seismic activity status.">
+<meta name="description" content="Live U.S. earthquake monitor. USGS earthquake reports with magnitude, depth and location, sorted into ten seismic sectors. OER seismic activity status.">
 <meta property="og:site_name" content="The Great Darkness">
 <meta property="og:type" content="website">
 <meta property="og:title" content="OER // Earthquake Monitor">
-<meta property="og:description" content="Live U.S. earthquake monitor. USGS earthquake reports with magnitude, depth and location, sorted into eight seismic sectors. OER seismic activity status.">
+<meta property="og:description" content="Live U.S. earthquake monitor. USGS earthquake reports with magnitude, depth and location, sorted into ten seismic sectors. OER seismic activity status.">
 <meta property="og:url" content="https://thegreatdarkness.com/monitor/quake/">
 <link rel="canonical" href="https://thegreatdarkness.com/monitor/quake/">
 <meta property="og:image" content="https://thegreatdarkness.com/assets/img/monitor/quake.png">
@@ -716,14 +716,28 @@ function updateQuakeStatus(result) {
         getStatusClass(status);
 
     statusText.textContent =
-        "STATUS: " +
+        "CURRENT STATUS: " +
         status;
 
     statusText.className =
         "status-text " +
         getStatusClass(status);
 
+    oerMonitorTime.useZone(result.timeZone);
+
+    // The big magnitude names its quake (2026-12-17: a visitor saw "M5.7"
+    // over "STATUS: NOMINAL" with no place, and read it as a contradiction).
+    var strongest = null;
+    (result.data || []).forEach(function(e) {
+        if (isFinite(Number(e.magnitude)) && (!strongest || Number(e.magnitude) > Number(strongest.magnitude))) strongest = e;
+    });
+
     var details =
+        (strongest
+            ? "STRONGEST, LAST " + Number(result.windowHours || 24) + " HOURS: M" + Number(strongest.magnitude).toFixed(1) +
+              " // " + String(strongest.place || "UNKNOWN LOCATION") +
+              (strongest.timestamp ? " // " + oerMonitorTime(strongest.timestamp) : "") + "\n"
+            : "") +
         "EVENTS / LAST " +
         Number(
             result.windowHours || 24
@@ -757,8 +771,6 @@ function updateQuakeStatus(result) {
                 "UNKNOWN"
             );
     }
-
-    oerMonitorTime.useZone(result.timeZone);
 
     statusDetails.innerHTML = "";
     details.split("\n").forEach(function(line) {
@@ -884,7 +896,9 @@ function buildSeismicSectorCards(events) {
         5: "SOUTHWEST",
         6: "CALIFORNIA",
         7: "PACIFIC NORTHWEST",
-        8: "MIDWEST / GREAT LAKES"
+        8: "MIDWEST / GREAT LAKES",
+        9: "ALASKA",
+        10: "HAWAII"
 
     };
 
@@ -892,7 +906,7 @@ function buildSeismicSectorCards(events) {
 
     for (
         var sector = 1;
-        sector <= 8;
+        sector <= 10;
         sector++
     ) {
 
@@ -987,7 +1001,7 @@ function buildSeismicSectorCards(events) {
 
     for (
         var sector = 1;
-        sector <= 8;
+        sector <= 10;
         sector++
     ) {
 

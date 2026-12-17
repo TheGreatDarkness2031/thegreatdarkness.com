@@ -593,7 +593,9 @@ function renderWarningLog(items) {
 
         var status = document.createElement("div");
         status.className = statusClass(level);
-        status.textContent = level + (item.severity ? " // NWS SEVERITY: " + item.severity : "") + " // " + item.title;
+        // "OER LEVEL" keeps the site's own levels apart from NWS words (2026-12-17:
+        // "WATCH // ... FLOOD WARNING" read as a mislabelled warning).
+        status.textContent = "OER LEVEL: " + level + " // NWS: " + item.title + (item.severity ? " (" + String(item.severity).toUpperCase() + ")" : "");
 
         var detail = document.createElement("div");
         detail.className = "event-detail";

@@ -271,6 +271,9 @@
   var connecting = false;
   // The homepage shows its own entry notice instead (window.OER_ENTRY, 2026-11-15).
   try { connecting = !window.OER_ENTRY && !sessionStorage.getItem(CONNECT_KEY); } catch (e) { connecting = false; }
+  // Phones skip the dial-up screen (2026-12-17): a visitor from a clip
+  // should land on the page the clip showed, not 3 s of black.
+  try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 820) connecting = false; } catch (e) {}
   if (connecting) {
     document.documentElement.classList.add("oer-connecting");
     try { sessionStorage.setItem(CONNECT_KEY, "1"); } catch (e) {}

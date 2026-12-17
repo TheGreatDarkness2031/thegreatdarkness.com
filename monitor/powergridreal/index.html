@@ -796,12 +796,14 @@ function updatePowerGridRealView(result) {
             Number(result.totalSectors || 0)
         ) {
 
+            // 2026-12-17: "100%" over "DEGRADED" read as a contradiction;
+            // the health figure covers only the sectors that reported.
             showMessage(
-                "PARTIAL SECTOR DATA // DEGRADED: " +
+                "HEALTH FIGURE COVERS " +
                 Number(result.reportingSectors || 0) +
                 " OF " +
                 Number(result.totalSectors || 0) +
-                " SECTORS REPORTING."
+                " SECTORS // REMAINING SECTORS NOT YET REPORTED BY EIA."
             );
 
         } else {

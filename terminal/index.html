@@ -111,6 +111,15 @@
         caret-color: #00ff00;
       }
 
+      /* Phone keys (2026-12-17): touch screens get a row of tap keys so a
+         visitor from a clip never has to type a first command. */
+      .oer-term-taps { display: none; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      @media (pointer: coarse) { .oer-term-taps { display: flex; } }
+      .oer-term-taps button {
+        background: #001a00; color: #33ff33; border: 1px solid #00aa00;
+        font: inherit; font-size: 0.95rem; letter-spacing: 1px; padding: 10px 16px; min-width: 88px;
+      }
+      .oer-term-taps button:active { background: #003300; }
       .oer-term-hint {
         margin-top: 6px;
         color: #00aa00;
@@ -207,6 +216,7 @@
         </div>
       </div>
 
+      <div id="oerTermTaps" class="oer-term-taps" aria-label="quick keys"></div>
       <div class="oer-term-hint">
         CLICK OR TAP THE SCREEN TO TYPE
       </div>
@@ -3166,6 +3176,40 @@
         input.value += e.key;
       }
     });
+
+    // Phone keys: the same path as typing the word and pressing Enter.
+    (function() {
+      var taps = document.getElementById("oerTermTaps");
+      if (!taps) return;
+      var shown = "";
+      function keysFor(m) {
+        if (m === "login") return ["guest"];
+        if (m === "cmd") return ["who", "help", "ls", "clear"];
+        if (m === "pager") return ["next", "q"];
+        return [];
+      }
+      function press(word) {
+        if (word === "next") { pagerNext(rows() - 1); return; }
+        if (word === "q") { pagerQuit(); return; }
+        input.value = word;
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      }
+      function draw() {
+        var keys = keysFor(mode), sig = keys.join(",");
+        if (sig === shown) return;
+        shown = sig;
+        taps.textContent = "";
+        keys.forEach(function(k) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.textContent = "[ " + k + " ]";
+          b.addEventListener("click", function(e) { e.stopPropagation(); press(k); draw(); });
+          taps.appendChild(b);
+        });
+      }
+      draw();
+      setInterval(draw, 400);
+    })();
 
     screen.addEventListener("click", function() {
       if (mode === "pager") {

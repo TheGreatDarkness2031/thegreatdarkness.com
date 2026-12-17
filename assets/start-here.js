@@ -152,12 +152,16 @@
     var text = el("blockquote", "orient-quote", "");
     var nav = el("div", "orient-nav");
     var prev = el("button", "orient-btn", "[ << PREVIOUS ]");
-    var next = el("button", "orient-btn", at + 1 < path.length ? "[ NEXT >> ]" : "[ BACK TO THE FIRST ]");
+    var last = at + 1 >= path.length;
+    // The path ends on the live watch floor (2026-12-17), not back at record 1.
+    var next = last ? el("a", "orient-btn", "[ ENTER THE WATCH FLOOR >> ]") : el("button", "orient-btn", "[ NEXT >> ]");
+    if (last) next.href = "/floor/";
     var open = el("a", "orient-go", "[ OPEN IN THE LOG ]");
-    prev.type = next.type = "button";
+    prev.type = "button";
+    if (!last) next.type = "button";
     prev.disabled = at === 0;
     prev.addEventListener("click", function () { if (at > 0) { at--; renderReader(); } });
-    next.addEventListener("click", function () { at = at + 1 < path.length ? at + 1 : 0; renderReader(); });
+    if (!last) next.addEventListener("click", function () { at++; renderReader(); });
     open.hidden = true;
     nav.appendChild(prev); nav.appendChild(next); nav.appendChild(open);
     box.appendChild(n); box.appendChild(head); box.appendChild(meta); box.appendChild(text); box.appendChild(nav);

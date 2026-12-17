@@ -15,12 +15,14 @@
       new Intl.DateTimeFormat("en-US", {
         timeZone: oerMonitorTime.zone || undefined,
         year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short"
       }).formatToParts(date).forEach(function (p) { parts[p.type] = p.value; });
     } catch (e) {
       parts = { year: date.getFullYear(), month: pad(date.getMonth() + 1), day: pad(date.getDate()), hour: pad(date.getHours()), minute: pad(date.getMinutes()) };
     }
-    var time = parts.hour + ":" + parts.minute;
+    // Time zone named on every time (2026-12-17: a visitor couldn't tell
+    // the UTC header clock from Central page times).
+    var time = parts.hour + ":" + parts.minute + (parts.timeZoneName ? " " + parts.timeZoneName : "");
     if (withDate === false) return time;
     return parts.year + "-" + parts.month + "-" + parts.day + " " + time;
   }
@@ -37,10 +39,20 @@
   // (phones broke dates in two, "2026-" / "11-14", 2026-11-14).
   var WJ = String.fromCharCode(0x2060), NBSP = String.fromCharCode(0xa0);
   function keep(s) { return String(s).replace(/-/g, WJ + "-" + WJ).replace(/ /g, NBSP); }
+  // Short name of the facility zone right now (CST / CDT), for times the
+  // server sends already formatted.
+  oerMonitorTime.zoneName = function () {
+    try {
+      var p = new Intl.DateTimeFormat("en-US", { timeZone: oerMonitorTime.zone || undefined, timeZoneName: "short" }).formatToParts(new Date());
+      for (var i = 0; i < p.length; i++) if (p[i].type === "timeZoneName") return p[i].value;
+    } catch (e) {}
+    return "";
+  };
+  function z(v) { return v && /\d\d:\d\d$/.test(v) && oerMonitorTime.zoneName() ? v + " " + oerMonitorTime.zoneName() : v; }
   oerMonitorTime.line = function (data) {
-    return keep("LAST CHECK: " + (data.lastCheck || "--")) +
-      " // " + keep("LAST GOOD DATA: " + (data.lastGood || "--")) +
-      (data.sourceAt ? " // " + keep("SOURCE TIME: " + data.sourceAt) : "");
+    return keep("LAST CHECK: " + (z(data.lastCheck) || "--")) +
+      " // " + keep("LAST GOOD DATA: " + (z(data.lastGood) || "--")) +
+      (data.sourceAt ? " // " + keep("SOURCE TIME: " + z(data.sourceAt)) : "");
   };
 
   root.oerMonitorTime = oerMonitorTime;
