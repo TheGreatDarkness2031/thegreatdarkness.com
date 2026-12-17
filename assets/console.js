@@ -73,7 +73,7 @@
   function here(href) {
     var p = location.pathname;
     // The NEXUS terminal is part of Engineering (owner 2026-11-11).
-    if (p.indexOf("/terminal/") === 0) return href.indexOf("/maintenance/") === 0;
+    if (p.indexOf("/terminal/") === 0) return href === "/maintenance/?view=projects";   // ENGINEERING only, not the log views (2026-12-17)
     // Wellness documents open in the shared viewer: light WELLNESS, not TOOLS.
     if (p.indexOf("/tools/document/") === 0 && /[?&]doc=WL_/i.test(location.search)) {
       return href === "/wellness/";
