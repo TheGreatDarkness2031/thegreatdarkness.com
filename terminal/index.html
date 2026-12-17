@@ -117,12 +117,12 @@
       .oer-term-taps { display: flex; }   /* all screens since 2026-12-17 (flow test) */
       /* Mouse screens: one compact row so the page still fits the window. */
       @media (pointer: fine) {
-        .oer-term-taps { gap: 6px; margin-top: 6px; flex-wrap: nowrap; }
+        .oer-term-taps { gap: 4px 6px; margin-top: 6px; flex-wrap: wrap; }
         .oer-term-taps button { padding: 3px 8px; min-width: 0; font-size: 0.78rem; letter-spacing: 0; white-space: nowrap; }
         .oer-term-taps { align-items: center; }
         .oer-term-taps button { line-height: 1.2; padding: 2px 7px; }
         /* The typing hint rides at the end of the key row, so the page keeps fitting. */
-        .oer-term-taps::after { content: "OR CLICK THE SCREEN TO TYPE"; font-size: 0.7rem; letter-spacing: 1px; color: #6f9f6f; white-space: nowrap; }
+        .oer-term-taps::after { content: "OR CLICK THE SCREEN TO TYPE"; flex-basis: 100%; text-align: center; font-size: 0.7rem; letter-spacing: 1px; color: #6f9f6f; white-space: nowrap; }
         .oer-term-hint { display: none; }
       }
       .oer-term-taps button {
@@ -171,7 +171,7 @@
   .office-nav a.on { color: #000; background: #7fd18b; }
   @media (max-width: 600px) { .door-hours { display: none; } .office-nav a { font-size: 11px; } }
   /* 245 px of frame + 24 px for the one-row key bar (2026-12-17). */
-  .oer-term-screen { height: calc(100vh - 269px); min-height: 260px; }
+  .oer-term-screen { height: calc(100vh - 269px - var(--oer-taps-extra, 0px)); min-height: 240px; }
   @media (pointer: coarse) {
     /* 265 px of frame + room for the tap-key rows (2026-12-17). */
     .oer-term-screen { height: calc(100vh - 265px - var(--oer-taps-h, 0px)); min-height: 200px; }
@@ -3025,7 +3025,9 @@
         var fresh = Array.prototype.slice.call(out.children, firstNew);
         var height = 0;
         fresh.forEach(function(el) { height += el.getBoundingClientRect().height; });
-        if (height > screen.clientHeight - lineHeight() * 3) {
+        // Pager a little early, so the command line stays on screen with
+        // its output (2026-12-17: a file filled the screen and its command rolled off).
+        if (height > screen.clientHeight - lineHeight() * 5) {
           fresh.forEach(function(el) { out.removeChild(el); });
           startPager(fresh);
           return;
@@ -3039,7 +3041,11 @@
       mode = "pager";
       inputLine.style.display = "none";
       screen.focus({ preventScroll: true });
-      pagerNext(rows() - 1);
+      // First page: clear older lines but keep the command that was typed,
+      // so the page starts at the file's first line under its command
+      // (2026-12-17: the top of a file rolled off the first page).
+      while (out.children.length > 1) out.removeChild(out.firstChild);
+      pagerNext(rows() - 2);
     }
 
     function pagerNext(count) {
@@ -3234,9 +3240,9 @@
       // keys stay in view (CSS --oer-taps-h).
       function fitTaps() {
         try {
-          if (!window.matchMedia("(pointer: coarse)").matches) return;
           var h = Math.ceil(taps.getBoundingClientRect().height) + 8;
-          document.documentElement.style.setProperty("--oer-taps-h", h + "px");
+          if (window.matchMedia("(pointer: coarse)").matches) document.documentElement.style.setProperty("--oer-taps-h", h + "px");
+          else document.documentElement.style.setProperty("--oer-taps-extra", Math.max(0, h - 32) + "px");
         } catch (e) {}
       }
       fitTaps();

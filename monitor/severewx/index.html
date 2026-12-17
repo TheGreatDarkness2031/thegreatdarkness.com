@@ -541,11 +541,15 @@ function renderItems(data) {
             card.appendChild(tag);
         }
 
+        // A warning whose end time passed since the last check (2026-12-17):
+        // still counted in that check's figures, marked so it doesn't read as active.
+        var expired = Number(item.endsAt) > 0 && Number(item.endsAt) < Date.now();
+        if (expired) card.style.opacity = "0.55";
         (item.lines || []).forEach(function(line) {
             if (!line) return;
             var d = document.createElement("div");
             d.className = "item-detail";
-            d.textContent = line;
+            d.textContent = line + (expired && /^UNTIL /.test(line) ? " // EXPIRED SINCE LAST CHECK" : "");
             card.appendChild(d);
         });
 
