@@ -113,11 +113,11 @@ body { padding: 10px 12px 12px; }
 .art ul, .art ol { margin: 0 0 0.9em; padding-left: 1.6em; }
 .art li { margin: 0 0 0.25em; }
 .art b { color: #fff; }
-.art a { color: var(--green); text-decoration: none; border-bottom: 1px dotted #4f8a58; }
-.art a:hover { border-bottom-style: solid; }
-.art a.doc { color: var(--amber); border-bottom-color: #8a6a30; }
+.art a { color: var(--green); text-decoration: underline dotted #4f8a58; text-underline-offset: 3px; }
+.art a:hover { text-decoration-style: solid; }
+.art a.doc { color: var(--amber); text-decoration-color: #8a6a30; }
 .art a.doc::before { content: "\25A4 "; font-size: 0.8em; }
-.art a.who { color: #cfcfcf; border-bottom-color: #666; }
+.art a.who { color: #cfcfcf; text-decoration-color: #666; }
 .art a.red { color: #e06060; border-bottom-color: #803030; }
 .art .tbl { overflow-x: auto; margin: 0 0 1em; }
 .art table { border-collapse: collapse; font-size: 0.82rem; min-width: 60%; }
