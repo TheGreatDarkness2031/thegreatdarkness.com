@@ -142,6 +142,21 @@ async function showDoor(page, hold, mark, door) {
   mark("open");
   await hold(DOOR_SECONDS);
 }
+// Every clip ends on a door (2026-12-16, owner: "rebuild them tonight"; the
+// videos got views but nobody came to the site): the weekday scenes too, each
+// on the exact address of what it showed, and the caption carries it.
+export function withAddr(caption, p) {
+  const a = "thegreatdarkness.com" + p;
+  if (caption.indexOf(a) >= 0) return caption;
+  const c = caption.replace(/ thegreatdarkness\.com\/?\S*/, "");
+  const i = c.indexOf(" #");
+  return i < 0 ? c + " " + a : c.slice(0, i) + " " + a + c.slice(i);
+}
+async function endDoor(page, hold, mark, line, p, r) {
+  const door = { line, path: "thegreatdarkness.com" + p };
+  await showDoor(page, hold, mark, door);
+  return Object.assign(r, { door, caption: withAddr(r.caption, p) });
+}
 
 // The NEXUS terminal, logged in as guest off camera on an empty screen.
 async function terminalReady(page, top, sub) {
@@ -398,10 +413,10 @@ export const LOGS = [
 ];
 // Resource pages.
 export const RESOURCES = [
-  { url: "/hr/?view=board&year=2000", hook: "THE BULLETIN BOARD.<br>2000.", sub: "OER // PERSONNEL OFFICE // ROOM 112", caption: "notices from the oer break room wall. the coffee rule still stands. #arg #unfiction #internetmystery #officelife" },
-  { url: "/hr/?view=forms", hook: "THERE IS A FORM<br>FOR EVERYTHING.", sub: "OER // PERSONNEL OFFICE // FORMS RACK", caption: "the personnel office forms rack. every form opens. #arg #unfiction #internetmystery #officelife" },
-  { url: "/wiki/", hook: "THE OPERATIONS<br>WIKI.", sub: "OER // WATCH FLOOR // REFERENCE", caption: "how the watch floor works, written by the people who worked it. #arg #unfiction #internetmystery #lostmedia" },
-  { url: "/sources/", hook: "EVERY DOT IS REAL.<br>THE SOURCES.", sub: "OER // SOURCE REGISTER", start: "LIVE DATA", caption: "where every event on the oer radar comes from. usgs, noaa, nws, eia and more. #arg #unfiction #weather #earthquake #data" }
+  { url: "/hr/?view=board&year=2000", hook: "THE BULLETIN BOARD.<br>2000.", sub: "OER // PERSONNEL OFFICE // ROOM 112", door: "READ THE WHOLE BOARD.", caption: "notices from the oer break room wall. the coffee rule still stands. #arg #unfiction #internetmystery #officelife" },
+  { url: "/hr/?view=forms", hook: "THERE IS A FORM<br>FOR EVERYTHING.", sub: "OER // PERSONNEL OFFICE // FORMS RACK", door: "PICK A FORM.", caption: "the personnel office forms rack. every form opens. #arg #unfiction #internetmystery #officelife" },
+  { url: "/wiki/", hook: "THE OPERATIONS<br>WIKI.", sub: "OER // WATCH FLOOR // REFERENCE", door: "READ THE WIKI.", caption: "how the watch floor works, written by the people who worked it. #arg #unfiction #internetmystery #lostmedia" },
+  { url: "/sources/", hook: "EVERY DOT IS REAL.<br>THE SOURCES.", sub: "OER // SOURCE REGISTER", start: "LIVE DATA", door: "CHECK EVERY SOURCE.", caption: "where every event on the oer radar comes from. usgs, noaa, nws, eia and more. #arg #unfiction #weather #earthquake #data" }
 ];
 
 // ------------------------------------------------- the weekly Saturday / Sunday pools
@@ -702,7 +717,7 @@ const SCENES = {
       // Hashtags follow the contact the clip zooms into (owner, 2026-12-09).
       const card = target ? await page.evaluate(() => { const d = document.getElementById("detail"); return d ? d.innerText : ""; }) : "";
       const tags = focusTags(typeof target === "string" ? target : "", card);
-      if (wk) return { hook, sub, caption: "the worst of a week's real events, one monitoring office, " + (wk.text + " to " + y.text).toLowerCase() + ". #arg #unfiction #map #earthquake #weather" };
+      if (wk) return endDoor(page, hold, mark, "SEE THE WHOLE WEEK.", "/map/", { hook, sub, caption: "the worst of a week's real events, one monitoring office, " + (wk.text + " to " + y.text).toLowerCase() + ". #arg #unfiction #map #earthquake #weather" });
       return { hook, sub, caption: "every real event one monitoring office logged across the US on " + y.text.toLowerCase() + ". quakes, storms, the power grid. " + tags };
     }
   },
@@ -803,7 +818,7 @@ const SCENES = {
       }
       const name = (p.known || p.name).toLowerCase();
       const years = p.hire.slice(0, 4) + (p.sep ? " to " + p.sep.slice(0, 4) : "");
-      return { hook, sub, id: p.id, caption: name + ". " + p.title.toLowerCase() + ", " + years + ". one of " + HR.people.length + " files in the oer personnel office. #arg #unfiction #internetmystery #lostmedia" };
+      return endDoor(page, hold, mark, "READ THE FILE.", "/hr/?view=file&id=" + p.id, { hook, sub, id: p.id, caption: name + ". " + p.title.toLowerCase() + ", " + years + ". one of " + HR.people.length + " files in the oer personnel office. #arg #unfiction #internetmystery #lostmedia" });
     }
   },
 
@@ -849,7 +864,7 @@ const SCENES = {
         }
       });
       await press(null);
-      return { hook, sub, caption: "the break room cabinets at the oer facility. can you beat the staff? " + g.name.toLowerCase() + ". #arg #unfiction #retrogaming #arcade #indiegame" };
+      return endDoor(page, hold, mark, "BEAT IT.", "/arcade/" + g.id + "/", { hook, sub, caption: "the break room cabinets at the oer facility. can you beat the staff? " + g.name.toLowerCase() + ". #arg #unfiction #retrogaming #arcade #indiegame" });
     }
   },
 
@@ -892,14 +907,16 @@ const SCENES = {
       if (opened) mark("open");
       await sleep(400);
       await hold(4.0);
-      return { hook: L.hook, sub, caption: L.caption };
+      return endDoor(page, hold, mark, "READ THE WHOLE DAY.", "/watch/?year=" + L.day.slice(0, 4) + "&date=" + L.day, { hook: L.hook, sub, caption: L.caption });
     }
   },
 
   // Resources (2026-12-07, owner: "resources"): one page, a slow read down it.
   page: {
     async run(page, { hold, mark, opts }) {
-      return readPage(page, hold, mark, RESOURCES[(opts.n || 0) % RESOURCES.length]);
+      const R = RESOURCES[(opts.n || 0) % RESOURCES.length];
+      const r = await readPage(page, hold, mark, R);
+      return endDoor(page, hold, mark, R.door, R.url, r);
     }
   },
 
