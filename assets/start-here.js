@@ -155,7 +155,7 @@
     var last = at + 1 >= path.length;
     // The path ends at the NEXUS terminal (2026-12-17), not back at record 1.
     var next = last ? el("a", "orient-btn", "[ NEXUS TERMINAL // LOG IN AS GUEST >> ]") : el("button", "orient-btn", "[ NEXT >> ]");
-    if (last) next.href = "/terminal/";
+    if (last) next.href = "/terminal/?guest=1";
     var open = el("a", "orient-go", "[ OPEN IN THE LOG ]");
     prev.type = "button";
     if (!last) next.type = "button";

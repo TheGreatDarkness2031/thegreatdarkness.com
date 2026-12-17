@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="/assets/console.css">
 <script src="/assets/console.js"></script>
 <script src="/assets/nav.js"></script>
-<title>OER // Engineering</title>
+<title>OER // NEXUS Terminal</title>
 <style>
   html, body { margin: 0; background: #000; color: #00ff00; font-family: "Courier New", Courier, monospace; }
   body { padding: 16px 8px 28px; box-sizing: border-box; min-height: 100vh; }
@@ -114,7 +114,7 @@
       /* Phone keys (2026-12-17): touch screens get a row of tap keys so a
          visitor from a clip never has to type a first command. */
       .oer-term-taps { display: none; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
-      @media (pointer: coarse) { .oer-term-taps { display: flex; } }
+      .oer-term-taps { display: flex; }   /* all screens since 2026-12-17 (flow test) */
       .oer-term-taps button {
         background: #001a00; color: #33ff33; border: 1px solid #00aa00;
         font: inherit; font-size: 0.95rem; letter-spacing: 1px; padding: 10px 16px; min-width: 88px;
@@ -3209,6 +3209,15 @@
       }
       draw();
       setInterval(draw, 400);
+      // ?guest=1 (the homepage reading path's last button): log in as guest.
+      try {
+        if (/[?&]guest=1\b/.test(location.search)) {
+          var tries = 0, t = setInterval(function() {
+            if (mode === "login") { clearInterval(t); press("guest"); draw(); }
+            else if (++tries > 40) clearInterval(t);
+          }, 150);
+        }
+      } catch (e) {}
     })();
 
     screen.addEventListener("click", function() {

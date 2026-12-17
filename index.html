@@ -146,6 +146,9 @@
       height: auto;
       background: #000000;
     }
+    /* 2026-12-17 (flow test): the seal took the whole first screen; kept
+       smaller so the countdown and the last entry start on screen 1. */
+    @media (min-width: 641px) { .oer-header-image { max-height: 30vh; object-fit: contain; } }
 
     .oer-profile-link:hover .oer-header-image,
     .oer-profile-link:focus .oer-header-image {
@@ -2003,6 +2006,12 @@
   .last-entry-head { display: block; font-size: 0.72rem; letter-spacing: 1px; color: #d98080; }
   .last-entry-text { display: block; margin: 8px 0; font-size: 1rem; line-height: 1.45; color: #f2e6d8; }
   .last-entry-foot { display: block; font-size: 0.72rem; letter-spacing: 1px; color: #d98080; }
+  .last-entry-go { display: inline-block; margin-top: 8px; padding: 6px 12px; border: 1px solid #e05a5a; background: #3a0d0d; color: #ffd6d6; font-size: 0.8rem; letter-spacing: 2px; }
+  .last-entry:hover .last-entry-go, .last-entry:focus .last-entry-go { background: #5a1414; color: #ffffff; }
+  .quick-doors { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px auto 0; max-width: 640px; }
+  .quick-doors a { flex: 1 1 150px; padding: 8px 6px; border: 1px solid #555; background: #111; color: #e8e8e8; text-decoration: none; font-size: 0.78rem; letter-spacing: 1px; text-align: center; }
+  .quick-doors a:hover, .quick-doors a:focus { border-color: #aaa; background: #1c1c1c; }
+  .orient-reader { min-height: 15em; }
   /* VISITOR PASS (2026-11-23, owner): same box as the directory. */
   .pass-card { text-align: left; font: 12px "Courier New", monospace; letter-spacing: 1px; color: #cfcfcf; line-height: 1.5; }
   .pass-head { padding: 0 2px 8px; border-bottom: 1px dashed #444444; }
@@ -2330,8 +2339,14 @@
         <a class="last-entry" href="/watch/?year=2026&amp;date=2026-09-26">
           <span class="last-entry-head">LAST WATCH LOG ENTRY // 26 SEP 2026 06:16 // WATCH COMM</span>
           <span class="last-entry-text">"All sources reporting. No calls tonight. Turnover written by hand and left on the Lead desk. Sun up soon. Going outside to play."</span>
-          <span class="last-entry-foot">NO ENTRY HAS BEEN LOGGED SINCE. // [ READ THE LAST WATCH ]</span>
+          <span class="last-entry-foot">NO ENTRY HAS BEEN LOGGED SINCE.</span>
+          <span class="last-entry-go">[ READ THE LAST WATCH &gt;&gt; ]</span>
         </a>
+        <nav class="quick-doors" aria-label="Open now">
+          <a href="/floor/">WATCH FLOOR // LIVE</a>
+          <a href="/map/">EVENT MAP // TODAY</a>
+          <a href="/terminal/">NEXUS TERMINAL // GUEST</a>
+        </nav>
 
         <div class="addendum-divider"></div>
 
@@ -5843,8 +5858,8 @@
     })();
   </script>
 
-<script src="/assets/start-path.js?v=20261217b" defer></script>
-<script src="/assets/start-here.js?v=20261217b" defer></script>
+<script src="/assets/start-path.js?v=20261217c" defer></script>
+<script src="/assets/start-here.js?v=20261217c" defer></script>
 <script src="/assets/notice.js" defer></script>
 </body>
 </html>
