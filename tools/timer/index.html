@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/console.css">
+<script src="/assets/console.js"></script>
+<script src="/assets/nav.js"></script>
+
+<meta charset="UTF-8">
+<!-- OER-META -->
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="OER Watch Timer: a free full-screen countdown clock. Type the duration in HH:MM:SS, add chimes at any time left, each with its own sound, and a final alarm.">
+<meta property="og:site_name" content="The Great Darkness">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OER // Watch Timer">
+<meta property="og:description" content="OER Watch Timer: a free full-screen countdown clock. Type the duration in HH:MM:SS, add chimes at any time left, each with its own sound, and a final alarm.">
+<meta property="og:url" content="https://thegreatdarkness.com/tools/timer/">
+<link rel="canonical" href="https://thegreatdarkness.com/tools/timer/">
+<meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="THE GREAT DARKNESS // 01 JULY 2031 // Operational Event Register">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="OER // Event Reporting Console" href="https://thegreatdarkness.com/feed.xml">
+<!-- /OER-META -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OER // Watch Timer</title>
+
+<style>
+/* WATCH TIMER (2026-12-18, owner's tool): a full-window countdown with any
+   number of chimes at chosen times left, a sound per chime and a final alarm.
+   Durations are typed microwave style: digits fill from the right
+   (20000 = 2:00:00). Sounds are made in the browser (Web Audio), scheduled on
+   the audio clock at START so they ring on time in a background tab too. */
+:root { --gray: #c4c4c4; --muted: #8a8a8a; --line: #3a3a3a; --green: #7fd18b; --amber: #ffbf33; --red: #ff5a5a; }
+* { box-sizing: border-box; }
+html { height: 100%; }
+html, body { margin: 0; background: #101010; color: var(--gray); font-family: "Courier New", Courier, monospace; }
+body { height: 100%; height: 100dvh; display: flex; flex-direction: column; padding: 10px 12px 12px; overflow: hidden; }
+
+.door { flex: none; text-align: center; margin: 0 0 6px; }
+.door-plate {
+  display: inline-block; padding: 5px 26px 4px; background: linear-gradient(#2c2c2c, #151515);
+  border: 2px solid #8a8a8a; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 4px #3a3a3a, 4px 4px 0 #000;
+}
+.door-room { color: #9a9a9a; font-size: 0.62rem; letter-spacing: 4px; }
+.door-name { color: #ececec; font-size: 1.1rem; font-weight: bold; letter-spacing: 6px; margin: 2px 0 1px; }
+
+.deck { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; }
+.clock-box {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 10px; background: #050505; border: 2px solid #888; position: relative;
+}
+.state { color: var(--muted); font-size: 0.8rem; letter-spacing: 4px; }
+.state b { color: var(--green); font-weight: bold; }
+.clock {
+  font: bold 10vw/1 "Courier New", Courier, monospace; color: #eeeeee; letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums; white-space: nowrap; margin: 0.08em 0 0.1em;
+  text-shadow: 0 0 18px rgba(127, 209, 139, 0.18);
+}
+.clock.warn { color: var(--amber); text-shadow: 0 0 18px rgba(255, 191, 51, 0.25); }
+.clock.done { color: var(--red); text-shadow: 0 0 22px rgba(255, 90, 90, 0.35); }
+.clock-box.flash { animation: flash 0.9s steps(2) infinite; }
+@keyframes flash { 0% { background: #2a0606; } 50% { background: #050505; } }
+.next { color: var(--muted); font-size: 0.8rem; letter-spacing: 2px; min-height: 1.2em; text-align: center; }
+.next b { color: var(--amber); }
+
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+button, select, input { font-family: inherit; }
+.btn {
+  background: #151515; color: var(--green); border: 1px solid #3f7a48; padding: 7px 14px;
+  font-size: 0.85rem; letter-spacing: 2px; cursor: pointer;
+}
+.btn:hover { background: #0b1a0b; }
+.btn.big { font-size: 1.05rem; padding: 9px 22px; min-width: 9.5em; }
+.btn.stop { color: #ffd2d2; border-color: #a33; background: #2a0606; }
+.btn:disabled { color: #555; border-color: #333; cursor: default; background: #121212; }
+.btn.small { padding: 3px 8px; font-size: 0.72rem; letter-spacing: 1px; }
+
+.setup {
+  flex: 0 0 360px; min-height: 0; display: flex; flex-direction: column;
+  background: #050505; border: 2px solid #888; padding: 10px 12px;
+}
+.setup h2 {
+  margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px dashed #777; text-align: center;
+  color: #ccc; font-size: 0.78rem; letter-spacing: 2px;
+}
+.setup h2::before { content: "=== "; }
+.setup h2::after { content: " ==="; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; margin: 0 0 8px; }
+.field label, .lbl { color: #ddd; font-size: 0.74rem; letter-spacing: 1px; }
+.hint { color: var(--muted); font-size: 0.66rem; letter-spacing: 1px; line-height: 1.5; margin: 0 0 8px; }
+.time-in {
+  width: 7.2em; background: #000; color: #eee; border: 1px solid #555; padding: 5px 6px;
+  font-size: 1rem; letter-spacing: 1px; text-align: right; font-variant-numeric: tabular-nums;
+}
+.time-in:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+select { background: #000; color: #eee; border: 1px solid #555; padding: 4px; font-size: 0.78rem; max-width: 9.5em; }
+.chimes { flex: 1 1 auto; min-height: 60px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 2px 0 8px; }
+.chime { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; padding: 6px 2px; border-bottom: 1px solid #222; }
+.chime:last-child { border-bottom: 0; }
+.chime > span:last-child { white-space: nowrap; }
+.chime .no { color: var(--muted); font-size: 0.68rem; width: 2.2em; }
+.chime .time-in { width: 6.4em; font-size: 0.9rem; }
+.chime.past .time-in { color: #666; }
+.chime.rung .no { color: var(--amber); }
+.empty { color: var(--muted); font-size: 0.7rem; text-align: center; padding: 14px 4px; letter-spacing: 1px; }
+.row { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.final { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; margin: 4px 0 0; }
+
+/* Full screen: the clock box alone (the browser's full screen, or a fixed
+   cover where the browser has none, e.g. iPhone). */
+.clock-box:fullscreen { border: 0; }
+.clock-box:-webkit-full-screen { border: 0; width: 100%; height: 100%; }
+body.fs .clock-box { position: fixed; inset: 0; z-index: 10000; border: 0; }
+
+@media (max-width: 900px) {
+  body { overflow-y: auto; height: auto; min-height: 100dvh; }
+  .deck { flex-direction: column; }
+  .clock-box { min-height: 46vh; }
+  .setup { flex: none; }
+  .chimes { max-height: 40vh; }
+}
+</style>
+<style>:where(h1.oer-h1){margin:0;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit}</style>
+</head>
+<body>
+  <div class="door">
+    <div class="door-plate">
+      <div class="door-room">PUBLIC ACCESS // RESOURCE ROOM</div>
+      <h1 class="door-name oer-h1">WATCH TIMER</h1>
+    </div>
+  </div>
+
+  <div class="deck">
+    <section class="clock-box" id="clockBox" aria-label="Countdown">
+      <div class="state" id="state">STATUS: <b>READY</b></div>
+      <div class="clock" id="clock" role="timer" aria-live="off">00:00:00</div>
+      <div class="next" id="next"></div>
+      <div class="controls">
+        <button class="btn big" id="startBtn" type="button">[ START ]</button>
+        <button class="btn" id="resetBtn" type="button">[ RESET ]</button>
+        <button class="btn" id="fsBtn" type="button">[ FULL SCREEN ]</button>
+      </div>
+    </section>
+
+    <section class="setup" aria-label="Timer setup">
+      <h2>SETUP</h2>
+      <div class="field">
+        <label for="duration">DURATION (HH:MM:SS)</label>
+        <input class="time-in" id="duration" inputmode="numeric" autocomplete="off" spellcheck="false" value="00:00:00" aria-describedby="durHint">
+      </div>
+      <p class="hint" id="durHint">TYPE DIGITS ONLY. THEY FILL FROM THE RIGHT: 20000 = 2:00:00, 3000 = 30:00, 500 = 5:00.</p>
+
+      <div class="row">
+        <span class="lbl">CHIMES (TIME LEFT)</span>
+        <button class="btn small" id="addChime" type="button">[ + ADD CHIME ]</button>
+      </div>
+      <div class="chimes" id="chimes"></div>
+
+      <div class="final">
+        <label class="lbl" for="finalSound">FINAL ALARM</label>
+        <select id="finalSound"></select>
+        <button class="btn small" type="button" id="finalTest" aria-label="Test final alarm sound">[ TEST ]</button>
+      </div>
+      <p class="hint" style="margin-top:8px">THE FINAL ALARM RINGS UNTIL YOU PRESS STOP (ONE MINUTE AT MOST). SETTINGS ARE KEPT IN THIS BROWSER.</p>
+    </section>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = "oerWatchTimer";
+
+  // ---- sounds (made here, no files) ----
+  var SOUNDS = [
+    { id: "bell", name: "BELL" },
+    { id: "twotone", name: "TWO-TONE" },
+    { id: "beep", name: "BEEP" },
+    { id: "triple", name: "TRIPLE BEEP" },
+    { id: "chord", name: "CHORD" },
+    { id: "buzzer", name: "BUZZER" },
+    { id: "klaxon", name: "KLAXON" }
+  ];
+  var ctx = null;
+  function audio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function tone(out, t, freq, len, type, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(out);
+    o.start(t); o.stop(t + len + 0.05);
+  }
+  // Plays sound `id` at audio time t into `out`; returns its length in seconds.
+  function play(id, out, t) {
+    switch (id) {
+      case "bell":
+        tone(out, t, 880, 2.2, "sine", 0.35); tone(out, t, 1760, 1.2, "sine", 0.12); tone(out, t, 2640, 0.6, "sine", 0.05);
+        return 2.2;
+      case "twotone":
+        tone(out, t, 784, 0.9, "sine", 0.32); tone(out, t + 0.45, 523, 1.4, "sine", 0.32);
+        return 1.9;
+      case "beep":
+        tone(out, t, 1000, 0.35, "square", 0.12);
+        return 0.4;
+      case "triple":
+        for (var i = 0; i < 3; i++) tone(out, t + i * 0.28, 1200, 0.18, "square", 0.12);
+        return 0.85;
+      case "chord":
+        [523, 659, 784].forEach(function (f, k) { tone(out, t + k * 0.12, f, 1.8, "triangle", 0.22); });
+        return 2.1;
+      case "buzzer":
+        tone(out, t, 150, 0.9, "sawtooth", 0.2); tone(out, t, 152, 0.9, "square", 0.08);
+        return 1.0;
+      case "klaxon":
+        for (var j = 0; j < 2; j++) {
+          var o = ctx.createOscillator(), g = ctx.createGain(), s = t + j * 0.7;
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(420, s); o.frequency.linearRampToValueAtTime(760, s + 0.55);
+          g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.18, s + 0.03);
+          g.gain.setValueAtTime(0.18, s + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.62);
+          o.connect(g); g.connect(out); o.start(s); o.stop(s + 0.7);
+        }
+        return 1.4;
+    }
+    return 0;
+  }
+  function test(id) {
+    var c = audio(); if (!c) return;
+    var g = c.createGain(); g.connect(c.destination);
+    play(id, g, c.currentTime + 0.05);
+  }
+  function fillSelect(sel, value) {
+    sel.textContent = "";
+    SOUNDS.forEach(function (s) {
+      var o = document.createElement("option");
+      o.value = s.id; o.textContent = s.name; sel.appendChild(o);
+    });
+    sel.value = value;
+  }
+
+  // ---- microwave entry ----
+  function digitsToSec(d) {
+    d = String(d || "").replace(/\D/g, "").replace(/^0+/, "").slice(-6);
+    while (d.length < 6) d = "0" + d;
+    return (+d.slice(0, 2)) * 3600 + (+d.slice(2, 4)) * 60 + (+d.slice(4, 6));
+  }
+  function pad(n) { return (n > 9 ? "" : "0") + n; }
+  function fmt(sec) {
+    sec = Math.max(0, Math.round(sec));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return pad(h) + ":" + pad(m) + ":" + pad(s);
+  }
+  function fmtDigits(d) {
+    d = String(d || "").replace(/\D/g, "").replace(/^0+/, "").slice(-6);
+    while (d.length < 6) d = "0" + d;
+    return d.slice(0, 2) + ":" + d.slice(2, 4) + ":" + d.slice(4, 6);
+  }
+  // Digits shift in from the right wherever the cursor is; backspace shifts
+  // them out. The first key after clicking in starts a new time.
+  function microwave(input, onChange) {
+    var d = "", fresh = false;
+    function digitsOf(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, "").slice(-6); }
+    function show() {
+      input.value = fmtDigits(d);
+      var n = input.value.length; try { input.setSelectionRange(n, n); } catch (e) {}
+      onChange(digitsToSec(d));
+    }
+    d = digitsOf(input.value);
+    input.addEventListener("beforeinput", function (e) {
+      var t = e.inputType || "";
+      if (/^insert/.test(t)) {
+        var add = (e.data || (e.dataTransfer && e.dataTransfer.getData("text")) || "").replace(/\D/g, "");
+        e.preventDefault();
+        if (!add) return;
+        if (fresh) d = "";
+        fresh = false;
+        d = (d + add).replace(/^0+/, "").slice(-6);
+        show();
+      } else if (/^delete/.test(t)) {
+        e.preventDefault();
+        d = fresh ? "" : d.slice(0, -1);
+        fresh = false;
+        show();
+      }
+    });
+    // Browsers that don't let the key be held back still land here.
+    input.addEventListener("input", function () {
+      var v = digitsOf(input.value);
+      if (v !== d) { d = v; fresh = false; show(); }
+    });
+    function arm() { fresh = true; setTimeout(function () { try { input.select(); } catch (e) {} }, 0); }
+    input.addEventListener("focus", arm);
+    input.addEventListener("mouseup", arm);
+    input.addEventListener("touchend", arm);
+    input.addEventListener("blur", function () {
+      fresh = false;
+      // 90 typed = 00:00:90; show it as 00:01:30 once the box is left.
+      input.value = fmt(digitsToSec(d));
+      d = digitsOf(input.value);
+    });
+  }
+  function secToDigits(sec) { return fmt(sec); }
+
+  // ---- settings ----
+  var cfg = { duration: 0, chimes: [], final: "klaxon" };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && typeof saved === "object") {
+      cfg.duration = Math.max(0, Math.min(359999, +saved.duration || 0));
+      cfg.final = SOUNDS.some(function (s) { return s.id === saved.final; }) ? saved.final : "klaxon";
+      cfg.chimes = (saved.chimes || []).filter(function (c) { return c && isFinite(+c.at); }).slice(0, 50).map(function (c) {
+        return { at: Math.max(0, Math.min(359999, +c.at)), sound: SOUNDS.some(function (s) { return s.id === c.sound; }) ? c.sound : "bell" };
+      });
+    }
+  } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+
+  // ---- chime list ----
+  var list = $("chimes");
+  function drawChimes() {
+    list.textContent = "";
+    if (!cfg.chimes.length) {
+      var p = document.createElement("div"); p.className = "empty";
+      p.textContent = "NO CHIMES. ADD ONE FOR EACH TIME LEFT YOU WANT TO HEAR, E.G. 10000 = 1 HOUR LEFT.";
+      list.appendChild(p); return;
+    }
+    cfg.chimes.forEach(function (c, i) {
+      var row = document.createElement("div"); row.className = "chime";
+      if (c.at >= cfg.duration && cfg.duration > 0) row.classList.add("past");
+      if (run && run.rung[i]) row.classList.add("rung");
+      var no = document.createElement("span"); no.className = "no"; no.textContent = "#" + (i + 1);
+      var inp = document.createElement("input"); inp.className = "time-in"; inp.inputMode = "numeric";
+      inp.autocomplete = "off"; inp.value = secToDigits(c.at); inp.setAttribute("aria-label", "Chime " + (i + 1) + " time left");
+      microwave(inp, function (sec) { c.at = sec; save(); markPast(); showNext(); });
+      var sel = document.createElement("select"); sel.setAttribute("aria-label", "Chime " + (i + 1) + " sound");
+      fillSelect(sel, c.sound);
+      sel.addEventListener("change", function () { c.sound = sel.value; save(); test(c.sound); resched(); });
+      var right = document.createElement("span");
+      var t = document.createElement("button"); t.type = "button"; t.className = "btn small"; t.textContent = "[ \u25B6 ]";
+      t.setAttribute("aria-label", "Test chime " + (i + 1) + " sound");
+      t.addEventListener("click", function () { test(c.sound); });
+      var x = document.createElement("button"); x.type = "button"; x.className = "btn small"; x.textContent = "[ X ]";
+      x.setAttribute("aria-label", "Remove chime " + (i + 1));
+      x.addEventListener("click", function () {
+        if (run) return;
+        cfg.chimes.splice(i, 1); save(); drawChimes(); showNext();
+      });
+      right.appendChild(t); right.appendChild(document.createTextNode(" ")); right.appendChild(x);
+      row.appendChild(no); row.appendChild(inp); row.appendChild(sel); row.appendChild(right);
+      list.appendChild(row);
+    });
+    lockEdits();
+  }
+  function markPast() {
+    var rows = list.querySelectorAll(".chime");
+    cfg.chimes.forEach(function (c, i) { if (rows[i]) rows[i].classList.toggle("past", cfg.duration > 0 && c.at >= cfg.duration); });
+  }
+  $("addChime").addEventListener("click", function () {
+    if (run) return;
+    // A new chime takes the first chime's sound; each can be changed on its own.
+    var sound = cfg.chimes.length ? cfg.chimes[0].sound : "bell";
+    cfg.chimes.push({ at: 0, sound: sound }); save(); drawChimes();
+    var ins = list.querySelectorAll(".time-in"); if (ins.length) ins[ins.length - 1].focus();
+  });
+
+  fillSelect($("finalSound"), cfg.final);
+  $("finalSound").addEventListener("change", function () { cfg.final = this.value; save(); test(cfg.final); resched(); });
+  // A sound changed while running: put what's left back on the audio clock.
+  function resched() { if (run) { var sec = left(); unschedule(); schedule(sec); } }
+  $("finalTest").addEventListener("click", function () { test(cfg.final); });
+
+  var dur = $("duration");
+  dur.value = fmt(cfg.duration);
+  microwave(dur, function (sec) { cfg.duration = sec; save(); if (!run && !paused) showClock(sec); markPast(); showNext(); });
+
+  // ---- running ----
+  var run = null;        // { end (ms), out (GainNode), rung: {i: true}, alarmAt }
+  var paused = null;     // seconds left while paused
+  var ringing = null;    // GainNode of the final alarm
+  var wake = null;
+
+  function left() {
+    if (run) return Math.max(0, (run.end - Date.now()) / 1000);
+    if (paused !== null) return paused;
+    return cfg.duration;
+  }
+  function showClock(sec) {
+    var el = $("clock");
+    el.textContent = fmt(Math.ceil(sec - 0.001));
+    el.classList.toggle("warn", (run || paused !== null) && sec <= 60 && sec > 0);
+    el.classList.toggle("done", !!ringing || ((run || paused !== null) && sec <= 0));
+  }
+  function setState(text) { $("state").innerHTML = "STATUS: <b>" + text + "</b>"; }
+  function showNext() {
+    var sec = left(), best = -1, idx = -1;
+    cfg.chimes.forEach(function (c, i) {
+      if (c.at < sec - 0.5 && c.at > 0 && !(run && run.rung[i]) && c.at > best) { best = c.at; idx = i; }
+    });
+    var name = function (id) { for (var k = 0; k < SOUNDS.length; k++) if (SOUNDS[k].id === id) return SOUNDS[k].name; return id; };
+    $("next").innerHTML = idx >= 0
+      ? "NEXT CHIME: <b>" + fmt(best) + " LEFT</b> // " + name(cfg.chimes[idx].sound)
+      : (cfg.chimes.length && (run || paused !== null) ? "NO CHIMES LEFT // FINAL ALARM AT 00:00:00" : "");
+  }
+  function lockEdits() {
+    var busy = !!run || paused !== null;
+    dur.disabled = busy;
+    $("addChime").disabled = busy;
+    list.querySelectorAll(".time-in").forEach(function (el) { el.disabled = busy; });
+    list.querySelectorAll(".chime .btn").forEach(function (b) { if (/Remove/.test(b.getAttribute("aria-label"))) b.disabled = busy; });
+  }
+
+  // Every chime still ahead and the final alarm go on the audio clock now, so a
+  // background tab (whose timers the browser slows) still rings on time.
+  function schedule(sec) {
+    var c = audio();
+    run = { end: Date.now() + sec * 1000, out: null, rung: run ? run.rung : {} };
+    if (!c) return;
+    var out = c.createGain(); out.connect(c.destination); run.out = out;
+    var now = c.currentTime + 0.05;
+    cfg.chimes.forEach(function (ch, i) {
+      if (ch.at > 0 && ch.at < sec - 0.25 && !run.rung[i]) play(ch.sound, out, now + (sec - ch.at));
+    });
+    var t = now + sec, stopAt = t + 60;
+    while (t < stopAt) t += Math.max(0.6, play(cfg.final, out, t) + 0.35);
+  }
+  function unschedule() {
+    if (run && run.out) { try { run.out.disconnect(); } catch (e) {} }
+  }
+
+  function start() {
+    var sec = paused !== null ? paused : cfg.duration;
+    if (!(sec > 0)) { dur.focus(); setState("ENTER A DURATION"); return; }
+    paused = null;
+    schedule(sec);
+    $("startBtn").textContent = "[ PAUSE ]";
+    setState("RUNNING");
+    lockEdits(); showNext(); keepAwake(true);
+  }
+  function pause() {
+    paused = left(); unschedule(); var rung = run.rung; run = null;
+    pausedRung = rung;
+    $("startBtn").textContent = "[ RESUME ]";
+    setState("PAUSED"); showNext();
+  }
+  var pausedRung = {};
+  function reset() {
+    unschedule(); run = null; paused = null; pausedRung = {};
+    if (ringing) ringing = null;
+    $("clockBox").classList.remove("flash");
+    $("startBtn").textContent = "[ START ]"; $("startBtn").classList.remove("stop");
+    setState("READY"); showClock(cfg.duration); drawChimes(); lockEdits(); showNext(); keepAwake(false);
+    document.title = "OER // Watch Timer";
+  }
+  function finish() {
+    // The alarm is already sounding from the audio clock; this is the picture.
+    ringing = run.out; var r = run.rung; run = null; paused = null; pausedRung = r;
+    $("clockBox").classList.add("flash");
+    $("startBtn").textContent = "[ STOP ]"; $("startBtn").classList.add("stop");
+    setState("TIME"); showClock(0); $("next").textContent = "";
+    alarmTimer = setTimeout(function () { if (ringing) stopAlarm(); }, 61000);
+  }
+  var alarmTimer = null;
+  function stopAlarm() {
+    if (ringing) { try { ringing.disconnect(); } catch (e) {} }
+    ringing = null; clearTimeout(alarmTimer);
+    reset();
+  }
+
+  $("startBtn").addEventListener("click", function () {
+    if (ringing) return stopAlarm();
+    if (run) return pause();
+    if (paused !== null) run = { rung: pausedRung };
+    start();
+  });
+  $("resetBtn").addEventListener("click", function () { if (ringing) stopAlarm(); else reset(); });
+
+  function tick() {
+    if (run) {
+      var sec = left();
+      cfg.chimes.forEach(function (c, i) { if (!run.rung[i] && c.at > 0 && sec <= c.at) { run.rung[i] = true; var rows = list.querySelectorAll(".chime"); if (rows[i]) rows[i].classList.add("rung"); showNext(); } });
+      showClock(sec);
+      document.title = fmt(Math.ceil(sec - 0.001)) + " // OER Watch Timer";
+      if (sec <= 0) finish();
+    }
+  }
+  setInterval(tick, 200);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { tick(); if (run) keepAwake(true); } });
+
+  // Keep the screen on while a countdown runs (where the browser allows it).
+  function keepAwake(on) {
+    try {
+      if (on && navigator.wakeLock && !wake) navigator.wakeLock.request("screen").then(function (w) { wake = w; w.addEventListener("release", function () { wake = null; }); }).catch(function () {});
+      if (!on && wake) { wake.release(); wake = null; }
+    } catch (e) {}
+  }
+
+  // ---- full screen ----
+  function fsOn() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  $("fsBtn").addEventListener("click", function () {
+    var el = $("clockBox");
+    if (document.body.classList.contains("fs") && !fsOn()) { document.body.classList.remove("fs"); fsLabel(); return; }
+    if (fsOn()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { var p = req.call(el); if (p && p.catch) p.catch(function () { document.body.classList.add("fs"); fsLabel(); }); }
+    else { document.body.classList.add("fs"); fsLabel(); }
+  });
+  function fsLabel() {
+    $("fsBtn").textContent = fsOn() || document.body.classList.contains("fs") ? "[ EXIT FULL SCREEN ]" : "[ FULL SCREEN ]";
+  }
+  function fsChanged() { fsLabel(); }
+  document.addEventListener("fullscreenchange", fsChanged);
+  document.addEventListener("webkitfullscreenchange", fsChanged);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && document.body.classList.contains("fs") && !fsOn()) { document.body.classList.remove("fs"); fsLabel(); }
+  });
+
+  // Digits fill the box: 8 Courier characters are about 5 em wide.
+  function fitClock() {
+    var bx = $("clockBox"), w = bx.clientWidth - 24, h = bx.clientHeight;
+    $("clock").style.fontSize = Math.max(28, Math.floor(Math.min(w / 5.05, h * 0.42))) + "px";
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitClock).observe($("clockBox"));
+  window.addEventListener("resize", fitClock);
+
+  drawChimes(); showClock(cfg.duration); showNext(); fitClock();
+})();
+</script>
+<script src="/assets/notice.js" defer></script>
+</body>
+</html>
