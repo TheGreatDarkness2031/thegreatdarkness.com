@@ -3210,7 +3210,7 @@
       var shown = "";
       function keysFor(m) {
         if (m === "login") return ["guest"];
-        if (m === "cmd") return ["who", "ls", "cat README.txt", "ls /docs/nexus", "cat /docs/nexus/overview.txt", "help", "clear"];
+        if (m === "cmd") return ["who", "ls /home", "ls", "cat README.txt", "ls /docs/nexus", "cat /docs/nexus/overview.txt", "help", "clear"];
         if (m === "pager") return ["next", "q"];
         return [];
       }
@@ -3275,7 +3275,15 @@
       try {
         if (/[?&]guest=1\b/.test(location.search)) {
           var tries = 0, t = setInterval(function() {
-            if (mode === "login") { clearInterval(t); press("guest"); draw(); }
+            if (mode === "login") {
+              clearInterval(t); press("guest"); draw();
+              // Then who is on (2026-12-18, third stranger review: the reading path
+              // ended on the welcome text with nothing to look at next).
+              var tries2 = 0, t2 = setInterval(function() {
+                if (mode === "cmd") { clearInterval(t2); press("who"); draw(); }
+                else if (++tries2 > 60) clearInterval(t2);
+              }, 150);
+            }
             else if (++tries > 40) { clearInterval(t); autoGuest = false; draw(); }
           }, 150);
         }
