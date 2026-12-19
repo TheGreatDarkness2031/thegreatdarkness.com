@@ -15,6 +15,11 @@
     // filled the whole screen and read as a legal wall.
     // (screen size, not the layout width: this runs before the viewport tag.)
     try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 820) open = false; } catch (e) {}
+    // Off for everyone (owner 2026-12-18): a stranger review found the notice
+    // and the modem screen cost ~3 s before any content. Set ENTRY_ON = true
+    // to bring the notice back.
+    var ENTRY_ON = false;
+    if (!ENTRY_ON) open = false;
     window.OER_ENTRY = open;
     if (open) document.documentElement.classList.add("oer-entry-open");
   })();
@@ -27,17 +32,17 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Operational Event Register // public access node GDK-001. Live monitoring, event records, preparedness resources.">
+<meta name="description" content="A monitoring office watched the world for thirty years. Its last watch signed off on 26 Sep 2026. The monitors are still running on live data. The records are still open.">
 <meta property="og:site_name" content="The Great Darkness">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Operational Event Register // The Great Darkness">
-<meta property="og:description" content="Operational Event Register // public access node GDK-001. Live monitoring, event records, preparedness resources.">
+<meta property="og:description" content="A monitoring office watched the world for thirty years. Its last watch signed off on 26 Sep 2026. The monitors are still running on live data. The records are still open.">
 <meta property="og:url" content="https://thegreatdarkness.com/">
 <link rel="canonical" href="https://thegreatdarkness.com/">
-<meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-card.png">
+<meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-last-entry.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="THE GREAT DARKNESS // 01 JULY 2031 // Operational Event Register">
+<meta property="og:image:alt" content="LAST WATCH LOG ENTRY // 26 SEP 2026 06:16: &quot;Going outside to play.&quot; No entry has been logged since. THE GREAT DARKNESS // 01 JULY 2031">
 <meta name="twitter:card" content="summary_large_image">
 <!-- /OER-META -->
   <meta name="google-site-verification" content="UX7fR3tuZywclMvz-DeLw_a45HO8jJgPeKVfsEaKlFc" />
@@ -2053,6 +2058,16 @@
   .orient-nav { margin-top: 4px; }
   .orient-nav .orient-go { margin-right: 8px; }
   .page-shell > .oer-term-link { margin-top: 0; }
+  .since-line { display: block; margin: 12px auto 0; padding: 8px 10px; border: 1px solid #335533; color: #9fe09f; font: 0.8rem/1.5 "Courier New", Courier, monospace; letter-spacing: 0.5px; text-decoration: none; text-align: center; }
+  .since-line:hover, .since-line:focus { border-color: #00cc00; color: #ffffff; }
+  .since-line b { color: #ffffff; }
+  .oer-pitch { width: 95%; max-width: 800px; margin: 14px auto 6px; color: #ffffff; font: bold 1rem/1.5 "Courier New", Courier, monospace; letter-spacing: 0.5px; text-align: center; }
+  .more-facility { width: 95%; max-width: 800px; margin: 8px auto 16px; }
+  .more-facility > summary { list-style: none; cursor: pointer; padding: 10px; border: 1px dashed #666666; color: #bbbbbb; font: bold 0.75rem "Courier New", Courier, monospace; letter-spacing: 1px; text-align: center; }
+  .more-facility > summary::-webkit-details-marker { display: none; }
+  .more-facility > summary:hover, .more-facility > summary:focus { color: #ffffff; border-color: #aaaaaa; }
+  .more-facility[open] > summary { margin-bottom: 12px; }
+  .more-facility > section, .more-facility > .original-system-record { margin-left: auto; margin-right: auto; }
   .project-strip { width: 95%; max-width: 800px; margin: 8px auto 24px; padding-top: 10px; border-top: 1px solid #444444; }
   .project-strip .main-nav { width: 100%; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .project-small-boxes { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
@@ -2296,6 +2311,9 @@
     </section>
     
 
+    <!-- 2026-12-18: one plain line on what this is, above the fold (stranger review: clarity 3/10). -->
+    <p class="oer-pitch">A monitoring office watched the world for thirty years. Its last watch signed off on 26&nbsp;SEP&nbsp;2026. The monitors are still running. The records are still open. Find out why.</p>
+
     <section class="late-addendum">
       <div class="late-addendum-inner">
 
@@ -2351,40 +2369,8 @@
           <a href="/map/">EVENT MAP // TODAY</a>
           <a href="/terminal/">NEXUS TERMINAL // GUEST</a>
         </nav>
-
-        <div class="addendum-divider"></div>
-
-        <div class="late-addendum-note">
-          MAINTENANCE STAFF HAVE RETAINED THESE PUBLIC RESOURCES
-          AFTER CORRELATING SYSTEM REPORTS, NETWORK CONDITIONS,
-          AND LONG-RUNNING OBSERVATION DATA.
-        </div>
-
-        <div class="retained-resources-title">
-          === RETAINED PUBLIC PREPAREDNESS RESOURCES ===
-        </div>
-
-        <div class="resource-nav">
-
-          <a
-            href="/tools/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="resource-box"
-          >
-            TOOLS / TRAINING
-          </a>
-
-          <a
-            href="/wellness/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="resource-box"
-          >
-            WELLNESS / SUPPORT
-          </a>
-
-        </div>
+        <!-- 2026-12-18: what the monitors logged in the last 24 hours (a reason to come back; Event Map data). -->
+        <a class="since-line" id="sinceLine" href="/map/?range=24h" hidden></a>
 
       </div>
     </section>
@@ -2417,73 +2403,6 @@
         </div>
       </div>
     </section>
-
-    <section class="system-status">
-      <div class="system-status-inner">
-
-        SYSTEM STATUS:
-        <span class="status-online">ONLINE</span>
-
-        <span class="status-separator">|</span>
-
-        PUBLIC LOG:
-        <span class="status-online">ACTIVE</span>
-
-        <span class="status-separator">|</span>
-
-        RADAR:
-        <span class="status-online">ACTIVE</span>
-
-        <span class="status-separator">|</span>
-
-        CENTRAL&nbsp;ARCHIVE:&nbsp;<span class="status-offline">UNREACHABLE</span>
-
-        <span class="status-separator">|</span>
-
-        RECORD&nbsp;MIRRORS:&nbsp;<span class="status-online">AVAILABLE</span>
-
-      </div>
-    </section>
-
-
-    <section class="late-addendum facility-directory">
-      <div class="late-addendum-inner">
-        <div class="retained-resources-title">=== OER FACILITY DIRECTORY ===</div>
-        <div class="resource-nav door-nav">
-          <a href="/floor/" class="resource-box door"><span>WATCH FLOOR</span><small>RADAR // MONITORS // EVENT FEED</small></a>
-          <a href="/schedule/" class="resource-box door"><span>WATCH SCHEDULE</span><small>CREWS // ROSTER // ROTATION</small></a>
-          <a href="/maintenance/?view=projects" class="resource-box door"><span>ENGINEERING</span><small>PROJECTS // MAINTENANCE LOG // DOCUMENTS</small></a>
-          <a href="/hr/" class="resource-box door"><span>PERSONNEL OFFICE</span><small>DIRECTORY // FORMS // HANDBOOK</small></a>
-          <a href="/support/" class="resource-box door"><span>IT SUPPORT</span><small>TROUBLE TICKETS // OPERATIONS WIKI</small></a>
-          <a href="/arcade/" class="resource-box door"><span>BREAK ROOM</span><small>STAFF RECREATION // ARCADE // HIGH SCORES</small></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="oer-term-link oer-alerts-box">
-      <!-- OER ALERTS (owner 2026-11-16): own box under the directory, amber so it reads apart from the green support box. -->
-      <a class="oer-alerts-link" href="/alerts/about/">&gt; OER ALERTS // GET MONITOR ALERTS ON YOUR PHONE OR COMPUTER<span class="dim">free // choose which monitors alert you: earthquakes, power grid, severe weather and 8 more</span></a>
-    </section>
-
-    <div
-      class="original-system-record"
-      tabindex="0"
-      role="button"
-      onclick="openOriginalSystemNotice()"
-      onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openOriginalSystemNotice(); }"
-    >
-      SYSTEM RECORD: 1998
-    </div>
-
-    
-
-    
-
-    
-
-    
-
-    
 
     <section class="bbs-container" id="publicLog">
 
@@ -2546,6 +2465,104 @@
     </section>
 
     
+
+    <!-- 2026-12-18 (owner, "fix it all" after a stranger review): the homepage is the hook,
+         the last entry, the doors, the visitor pass and the public log. Everything else
+         is one click away in MORE OF THE FACILITY. -->
+    <details class="more-facility" id="moreFacility">
+      <summary>[ MORE OF THE FACILITY // DIRECTORY // SYSTEM STATUS // ALERTS // RECORDS ]</summary>
+    <section class="system-status">
+      <div class="system-status-inner">
+
+        SYSTEM STATUS:
+        <span class="status-online">ONLINE</span>
+
+        <span class="status-separator">|</span>
+
+        PUBLIC LOG:
+        <span class="status-online">ACTIVE</span>
+
+        <span class="status-separator">|</span>
+
+        RADAR:
+        <span class="status-online">ACTIVE</span>
+
+        <span class="status-separator">|</span>
+
+        CENTRAL&nbsp;ARCHIVE:&nbsp;<span class="status-offline">UNREACHABLE</span>
+
+        <span class="status-separator">|</span>
+
+        RECORD&nbsp;MIRRORS:&nbsp;<span class="status-online">AVAILABLE</span>
+
+      </div>
+    </section>
+
+
+    <section class="late-addendum facility-directory">
+      <div class="late-addendum-inner">
+        <div class="retained-resources-title">=== OER FACILITY DIRECTORY ===</div>
+        <div class="resource-nav door-nav">
+          <a href="/floor/" class="resource-box door"><span>WATCH FLOOR</span><small>RADAR // MONITORS // EVENT FEED</small></a>
+          <a href="/schedule/" class="resource-box door"><span>WATCH SCHEDULE</span><small>CREWS // ROSTER // ROTATION</small></a>
+          <a href="/maintenance/?view=projects" class="resource-box door"><span>ENGINEERING</span><small>PROJECTS // MAINTENANCE LOG // DOCUMENTS</small></a>
+          <a href="/hr/" class="resource-box door"><span>PERSONNEL OFFICE</span><small>DIRECTORY // FORMS // HANDBOOK</small></a>
+          <a href="/support/" class="resource-box door"><span>IT SUPPORT</span><small>TROUBLE TICKETS // OPERATIONS WIKI</small></a>
+          <a href="/arcade/" class="resource-box door"><span>BREAK ROOM</span><small>STAFF RECREATION // ARCADE // HIGH SCORES</small></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="oer-term-link oer-alerts-box">
+      <!-- OER ALERTS (owner 2026-11-16): own box under the directory, amber so it reads apart from the green support box. -->
+      <a class="oer-alerts-link" href="/alerts/about/">&gt; OER ALERTS // GET MONITOR ALERTS ON YOUR PHONE OR COMPUTER<span class="dim">free // choose which monitors alert you: earthquakes, power grid, severe weather and 8 more</span></a>
+    </section>
+
+    <div
+      class="original-system-record"
+      tabindex="0"
+      role="button"
+      onclick="openOriginalSystemNotice()"
+      onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openOriginalSystemNotice(); }"
+    >
+      SYSTEM RECORD: 1998
+    </div>
+
+    <section class="late-addendum">
+      <div class="late-addendum-inner">
+        <div class="late-addendum-note">
+          MAINTENANCE STAFF HAVE RETAINED THESE PUBLIC RESOURCES
+          AFTER CORRELATING SYSTEM REPORTS, NETWORK CONDITIONS,
+          AND LONG-RUNNING OBSERVATION DATA.
+        </div>
+
+        <div class="retained-resources-title">
+          === RETAINED PUBLIC PREPAREDNESS RESOURCES ===
+        </div>
+
+        <div class="resource-nav">
+
+          <a
+            href="/tools/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="resource-box"
+          >
+            TOOLS / TRAINING
+          </a>
+
+          <a
+            href="/wellness/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="resource-box"
+          >
+            WELLNESS / SUPPORT
+          </a>
+
+        </div>
+      </div>
+    </section>
 
     <section class="system-info-section">
       <div class="system-info-inner">
@@ -2638,6 +2655,7 @@
 
       </div>
     </section>
+    </details>
 
     <!-- NEXUS terminal: its own screen at /terminal/ (moved 2026-11-08). -->
     <style>
@@ -5864,8 +5882,38 @@
     })();
   </script>
 
-<script src="/assets/start-path.js?v=20261217e" defer></script>
+<script src="/assets/start-path.js?v=20261218a" defer></script>
 <script src="/assets/start-here.js?v=20261217e" defer></script>
 <script src="/assets/notice.js" defer></script>
+<script>
+  // LAST 24 HOURS line under the doors (2026-12-18): counts the contacts the
+  // live monitors logged (same data as the Event Map) and names the highest level.
+  (function () {
+    var box = document.getElementById("sinceLine");
+    if (!box || !window.fetch) return;
+    var SB = "https://lshgovxyhbaznshylzhq.supabase.co/rest/v1/rpc/event_map";
+    var KEY = "sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-"; // public by design (reads only)
+    var LEVELS = ["NOMINAL", "WATCH", "ELEVATED", "CRITICAL"];
+    var to = new Date(), from = new Date(to.getTime() - 86400000);
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+    fetch(SB, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_from: from.toISOString(), p_to: to.toISOString() }) })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) {
+        var list = (d && d.contacts) || [];
+        if (!list.length) return;
+        var top = null, topLv = -1;
+        list.forEach(function (c) {
+          var lv = LEVELS.indexOf(c.st);
+          if (lv > topLv || (lv === topLv && top && c.at > top.at)) { top = c; topLv = lv; }
+        });
+        box.innerHTML = "LAST 24 HOURS: THE MONITORS LOGGED <b>" + list.length + "</b> CONTACTS." +
+          (top && top.label ? "<br>HIGHEST: " + esc(top.label) + " // " + esc(top.st) : "") +
+          "<br>[ SEE THEM ON THE EVENT MAP &gt;&gt; ]";
+        box.hidden = false;
+      })
+      .catch(function () {});
+  })();
+</script>
 </body>
 </html>

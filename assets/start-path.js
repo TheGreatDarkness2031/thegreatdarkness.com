@@ -12,7 +12,10 @@
 // 2026-12-17: the path is the last watch, in time order (outside evaluations:
 // the 1996 study-phase records lost first-time visitors by record 3; a 1998
 // record in the middle broke the flow). It ends at the NEXUS terminal.
+// 2026-12-18: opens on COMM alone on nights (a fresh stranger review left at
+// the keys handoff: an insider name with no stakes).
 window.OER_START_PATH = [
+  { log: "watch", id: "202605448" },        // 2026-09-23 01:30 COMM: "Alone on nights. Twenty-eight years in the COMM seat..."
   { log: "watch", id: "202605469" },        // 2026-09-25 16:30 Brooks leaves the tape vault keys
   { log: "watch", id: "202605473" },        // 2026-09-25 21:30 COMM: newest record time, as instructed in July
   { log: "watch", id: "202605475" },        // 2026-09-26 02:40 COMM: read the first page of the 1998 log

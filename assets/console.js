@@ -274,6 +274,10 @@
   // Phones skip the dial-up screen (2026-12-17): a visitor from a clip
   // should land on the page the clip showed, not 3 s of black.
   try { if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 820) connecting = false; } catch (e) {}
+  // Off for everyone (owner 2026-12-18, stranger review: seconds of black
+  // before any content). Set CONNECT_ON = true to bring the screen back.
+  var CONNECT_ON = false;
+  if (!CONNECT_ON) connecting = false;
   if (connecting) {
     document.documentElement.classList.add("oer-connecting");
     try { sessionStorage.setItem(CONNECT_KEY, "1"); } catch (e) {}

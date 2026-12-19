@@ -230,6 +230,8 @@ html.oer-connecting body { visibility: hidden; }
   letter-spacing: 1px;
 }
 .oer-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
+/* Narrow screens: 3 + 2 badges, never one left alone on a row (2026-12-18). */
+@media (max-width: 480px) { .oer-badges { max-width: 290px; margin-left: auto; margin-right: auto; } }
 .oer-badge88 {
   display: flex;
   width: 88px;

@@ -7,17 +7,17 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Operational Event Register // public access node GDK-001. Live monitoring, event records, preparedness resources.">
+<meta name="description" content="A monitoring office watched the world for thirty years. Its last watch signed off on 26 Sep 2026. The monitors are still running on live data. The records are still open.">
 <meta property="og:site_name" content="The Great Darkness">
 <meta property="og:type" content="website">
 <meta property="og:title" content="The Great Darkness - Share">
-<meta property="og:description" content="Operational Event Register // public access node GDK-001. Live monitoring, event records, preparedness resources.">
+<meta property="og:description" content="A monitoring office watched the world for thirty years. Its last watch signed off on 26 Sep 2026. The monitors are still running on live data. The records are still open.">
 <meta property="og:url" content="https://thegreatdarkness.com/share/">
 <link rel="canonical" href="https://thegreatdarkness.com/share/">
-<meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-card.png">
+<meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-last-entry.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="THE GREAT DARKNESS // 01 JULY 2031 // Operational Event Register">
+<meta property="og:image:alt" content="LAST WATCH LOG ENTRY // 26 SEP 2026 06:16: &quot;Going outside to play.&quot; No entry has been logged since. THE GREAT DARKNESS // 01 JULY 2031">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="OER // Event Reporting Console" href="https://thegreatdarkness.com/feed.xml">
 <!-- /OER-META -->
@@ -34,7 +34,7 @@
             color: #fff;
             font-family: "Courier New", Courier, monospace;
             text-align: center;
-            padding: 60px 20px;
+            padding: 18px 20px;
           }
           /* .xh1: the date line styled like the h1 (one h1 per page, 2026-11-18). */
           .xh1 { display: block; font-weight: bold; margin-top: 0.67em; }
@@ -42,7 +42,7 @@
             font-family: Impact, "Arial Black", sans-serif;
             font-size: 2.5rem;
             letter-spacing: 2px;
-            margin-bottom: 40px;
+            margin-bottom: 18px;
           }
           .share-box {
             background: #222;
@@ -62,7 +62,7 @@
           .message {
             color: #888;
             font-size: .9rem;
-            margin-top: 30px;
+            margin-top: 14px;
           }
           /* Short windows (a phone held sideways): fit instead of
              scrolling by a line or two. */
@@ -71,46 +71,61 @@
             h1, .xh1 { font-size: 2rem; margin: 10px 0 18px; }
             .message { margin-top: 18px; }
           }
+          .card { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto 14px; border: 1px solid #333; }
+          .pitch { max-width: 600px; margin: 0 auto 16px; color: #ddd; font-size: 1rem; line-height: 1.5; }
+          .share-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+          .xh1 { font-size: 1.6rem; margin: 0 0 14px; }
+          .status:empty { display: none; }
+          .share-box.small { font-size: 0.9rem; padding: 10px 18px; }
+          .status { margin-top: 10px; color: #00cc00; font-size: 0.85rem; word-break: break-word; }
+          @media (max-height: 760px) and (min-width: 600px) { .card { max-width: 340px; } }
+          @media (max-width: 480px) { body { padding: 12px 14px; } h1 { font-size: 1.9rem; margin: 6px 0 4px; } .xh1 { font-size: 1.3rem; margin-bottom: 10px; } .pitch { font-size: 0.9rem; margin-bottom: 12px; } .share-box { font-size: 1rem; padding: 12px 20px; } .share-row { gap: 8px; } }
         </style>
       </head>
       <body>
         <h1>THE GREAT DARKNESS</h1>
         <div class="xh1">01 JULY 2031</div>
 
-        <button
-          class="share-box"
-          onclick="shareSite()"
-        >
-          SHARE THE GREAT DARKNESS
-        </button>
+        <!-- 2026-12-18: something to share (stranger review: the page had one button and nothing on it). -->
+        <img class="card" src="/assets/img/share-last-entry.png" width="1200" height="630"
+             alt="LAST WATCH LOG ENTRY // 26 SEP 2026 06:16 // WATCH COMM: All sources reporting. No calls tonight. Turnover written by hand and left on the Lead desk. Sun up soon. Going outside to play. NO ENTRY HAS BEEN LOGGED SINCE.">
+
+        <p class="pitch" id="shareText">A monitoring office watched the world for thirty years. Its last watch signed off on 26 Sep 2026. The monitors are still running. The records are still open.</p>
+
+        <div class="share-row">
+          <button type="button" class="share-box" id="shareBtn">SHARE THE GREAT DARKNESS</button>
+          <button type="button" class="share-box small" id="copyLink">COPY LINK</button>
+          <button type="button" class="share-box small" id="copyText">COPY LINK + TEXT</button>
+        </div>
+        <div class="status" id="shareStatus" role="status" aria-live="polite"></div>
 
         <div class="message">
           SPREAD THE WARNING
         </div>
 
         <script>
-          function shareSite() {
-            const shareUrl =
-              "https://thegreatdarkness.com/";
-
-            if (navigator.share) {
-              navigator.share({
-                title: "The Great Darkness",
-                text: "THE GREAT DARKNESS — 01 JULY 2031",
-                url: shareUrl
-              }).catch(function() {});
-              return;
+          (function () {
+            var URL_ = "https://thegreatdarkness.com/";
+            var TEXT = document.getElementById("shareText").textContent;
+            var status = document.getElementById("shareStatus");
+            function say(t) { status.textContent = t; }
+            function copy(t, done) {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(t).then(function () { say(done); }, function () { say("COPY THIS: " + t); });
+              } else {
+                say("COPY THIS: " + t);
+              }
             }
-
-            navigator.clipboard
-              .writeText(shareUrl)
-              .then(function() {
-                alert("THE GREAT DARKNESS LINK COPIED.");
-              })
-              .catch(function() {
-                prompt("COPY THIS LINK:", shareUrl);
-              });
-          }
+            document.getElementById("shareBtn").addEventListener("click", function () {
+              if (navigator.share) {
+                navigator.share({ title: "The Great Darkness", text: TEXT, url: URL_ }).catch(function () {});
+                return;
+              }
+              copy(TEXT + " " + URL_, "LINK AND TEXT COPIED.");
+            });
+            document.getElementById("copyLink").addEventListener("click", function () { copy(URL_, "LINK COPIED."); });
+            document.getElementById("copyText").addEventListener("click", function () { copy(TEXT + " " + URL_, "LINK AND TEXT COPIED."); });
+          })();
         </script>
       <script src="/assets/notice.js" defer></script>
 </body>
