@@ -2923,7 +2923,14 @@
       unlocked = {};
       mode = "cmd";
       out.textContent = "";
-      print("Last login: " + new Date(Date.now() - 86400000 * 3).toUTCString().replace("GMT", "UTC") + " from public", "dim");
+      var lastSeen = 0;
+      try { lastSeen = Number(localStorage.getItem("oerTermGuestLast")) || 0; localStorage.setItem("oerTermGuestLast", String(Date.now())); } catch (e) {}
+      if (!(lastSeen > 0 && Date.now() - lastSeen > 60000)) {
+        var d0 = new Date(Date.now() - 86400000 * (2 + (new Date().getUTCDate() % 4)));
+        d0.setUTCHours(3 + (d0.getUTCDate() * 7) % 19, (d0.getUTCDate() * 13 + 7) % 60, (d0.getUTCDate() * 29 + 11) % 60);
+        lastSeen = d0.getTime();
+      }
+      print("Last login: " + new Date(lastSeen).toUTCString().replace("GMT", "UTC") + " from public", "dim");
       print("");
       print(ROOT.children.etc.children.motd.text);
       print("");
@@ -3250,12 +3257,13 @@
       setInterval(draw, 400);
       // Touch screens: the screen gives up the key bar's height so the
       // keys stay in view (CSS --oer-taps-h).
+      var maxExtra = 0;
       function fitTaps() {
         try {
           var h = Math.ceil(taps.getBoundingClientRect().height) + 8;
           var root = document.documentElement.style, before = root.cssText;
           if (window.matchMedia("(pointer: coarse)").matches) root.setProperty("--oer-taps-h", h + "px");
-          else root.setProperty("--oer-taps-extra", Math.max(0, h - 32) + "px");
+          else { maxExtra = Math.max(maxExtra, h - 32); root.setProperty("--oer-taps-extra", maxExtra + "px"); }
           // The screen changed size: roll old lines off again so the prompt stays in view.
           if (root.cssText !== before && mode !== "pager") roll();
         } catch (e) {}

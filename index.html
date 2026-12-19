@@ -2054,7 +2054,10 @@
   .orient-nav .orient-go { margin-right: 8px; }
   .page-shell > .oer-term-link { margin-top: 0; }
   .project-strip { width: 95%; max-width: 800px; margin: 8px auto 24px; padding-top: 10px; border-top: 1px solid #444444; }
-  .project-strip .main-nav { width: 100%; margin: 0; }
+  .project-strip .main-nav { width: 100%; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-small-boxes { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+  .project-strip .merch-box-small { min-height: 0; padding: 6px 14px; border-width: 2px; box-shadow: 2px 2px 0 #222222; }
+  .project-strip .merch-box-small .merch-text { font-size: 0.7rem; }
   .project-strip-title { margin-bottom: 8px; color: #9a9a9a; font: bold 11px Arial, Helvetica, sans-serif; letter-spacing: 2px; text-align: center; }
 </style>
 <style>
@@ -2673,9 +2676,12 @@
       <div class="main-nav">
         <a href="/whatisit/" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">WHAT IT IS</span></a>
         <a href="/share/" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">SHARE</span></a>
-        <!-- 2026-12-18 (owner): merch and support back as full boxes; four boxes fill the 4-column line, so the row is centered. -->
-        <a href="/merch/" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">MERCH</span></a>
-        <a href="https://ko-fi.com/thegreatdarkness" target="_blank" rel="noopener noreferrer" class="merch-box"><span class="merch-text">SUPPORT THIS PROJECT</span></a>
+      </div>
+      <!-- 2026-12-18 (owner): WHAT IT IS + SHARE fill the line; merch and support as smaller boxes
+           under them until the site has traction, then they move back up. -->
+      <div class="project-small-boxes">
+        <a href="/merch/" target="_blank" rel="noopener noreferrer" class="merch-box merch-box-small"><span class="merch-text">MERCH</span></a>
+        <a href="https://ko-fi.com/thegreatdarkness" target="_blank" rel="noopener noreferrer" class="merch-box merch-box-small"><span class="merch-text">SUPPORT THIS PROJECT</span></a>
       </div>
     </nav>
 
