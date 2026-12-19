@@ -60,7 +60,7 @@
   ];
   var BANNER = "OER // INTERNAL NETWORK // NODE GDK-001 // AUTHORIZED ACCESS ONLY";
   // Screens sized to fit the window exactly: no footer below them.
-  var NO_FOOTER = ["/radar/", "/map/", "/terminal/", "/schedule/", "/hr/", "/floor/", "/maintenance/", "/watch/", "/wiki/", "/support/", "/tools/timer/"];
+  var NO_FOOTER = ["/radar/", "/map/", "/terminal/", "/schedule/", "/hr/", "/floor/", "/maintenance/", "/watch/", "/wiki/", "/support/", "/support/timer/"];
   var framed = !window.OER_NO_FRAME;
 
   function el(tag, cls, text) {
