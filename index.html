@@ -153,7 +153,7 @@
     }
     /* 2026-12-17 (flow test): the seal took the whole first screen; kept
        smaller so the countdown and the last entry start on screen 1. */
-    @media (min-width: 641px) { .oer-header-image { max-height: 22vh; object-fit: contain; } }
+    @media (min-width: 641px) { .oer-header-image { max-height: 16vh; object-fit: contain; } }
 
     .oer-profile-link:hover .oer-header-image,
     .oer-profile-link:focus .oer-header-image {
@@ -232,6 +232,9 @@
         0 0 10px rgba(255,255,255,0.15);
       animation: titleFlicker 2.8s steps(2, start) infinite;
     }
+
+    /* 2026-12-18: one-line title on wide screens (keeps the way in above the fold). */
+    @media (min-width: 900px) { .great-darkness-title { font-size: 4rem; } }
 
     .event-date-title {
       margin: 13px 0 17px;
@@ -2058,6 +2061,8 @@
   .orient-nav { margin-top: 4px; }
   .orient-nav .orient-go { margin-right: 8px; }
   .page-shell > .oer-term-link { margin-top: 0; }
+  .orient-point { display: block; padding: 10px; color: #ffbf33; font-size: 0.8rem; letter-spacing: 1px; text-align: center; text-decoration: none; }
+  .orient-point:hover, .orient-point:focus { color: #ffffff; text-decoration: underline; }
   .since-line { display: block; margin: 12px auto 0; padding: 8px 10px; border: 1px solid #335533; color: #9fe09f; font: 0.8rem/1.5 "Courier New", Courier, monospace; letter-spacing: 0.5px; text-decoration: none; text-align: center; }
   .since-line:hover, .since-line:focus { border-color: #00cc00; color: #ffffff; }
   .since-line b { color: #ffffff; }
@@ -2329,6 +2334,24 @@
           01 JULY 2031
         </div>
 
+        <!-- 2026-12-18: the way in sits right under the date, so a desktop window shows it
+             without scrolling (second stranger review); the countdown digits follow. -->
+        <a class="last-entry" id="lastEntry" href="/watch/?year=2026&amp;date=2026-09-26">
+          <span class="last-entry-head">LAST WATCH LOG ENTRY // 26 SEP 2026 06:16 // WATCH COMM</span>
+          <span class="last-entry-text">"All sources reporting. No calls tonight. Turnover written by hand and left on the Lead desk. Sun up soon. Going outside to play."</span>
+          <span class="last-entry-foot">NO ENTRY HAS BEEN LOGGED SINCE.</span>
+          <span class="last-entry-go">[ BEGIN ORIENTATION: READ THE LAST WATCH &gt;&gt; ]</span>
+        </a>
+        <nav class="quick-doors" aria-label="Open now">
+          <a href="/floor/">WATCH FLOOR // LIVE</a>
+          <a href="/map/">EVENT MAP // TODAY</a>
+          <a href="/terminal/?guest=1">NEXUS TERMINAL // GUEST</a>
+        </nav>
+        <!-- 2026-12-18: what the monitors logged in the last 24 hours (a reason to come back; Event Map data). -->
+        <a class="since-line" id="sinceLine" href="/map/?range=24h" hidden></a>
+
+        <div class="addendum-divider"></div>
+
         <div
           class="timer-line"
           id="dateLine"
@@ -2358,19 +2381,6 @@
           HOURS : MINUTES : SECONDS
         </div>
 
-        <a class="last-entry" href="/watch/?year=2026&amp;date=2026-09-26">
-          <span class="last-entry-head">LAST WATCH LOG ENTRY // 26 SEP 2026 06:16 // WATCH COMM</span>
-          <span class="last-entry-text">"All sources reporting. No calls tonight. Turnover written by hand and left on the Lead desk. Sun up soon. Going outside to play."</span>
-          <span class="last-entry-foot">NO ENTRY HAS BEEN LOGGED SINCE.</span>
-          <span class="last-entry-go">[ READ THE LAST WATCH &gt;&gt; ]</span>
-        </a>
-        <nav class="quick-doors" aria-label="Open now">
-          <a href="/floor/">WATCH FLOOR // LIVE</a>
-          <a href="/map/">EVENT MAP // TODAY</a>
-          <a href="/terminal/">NEXUS TERMINAL // GUEST</a>
-        </nav>
-        <!-- 2026-12-18: what the monitors logged in the last 24 hours (a reason to come back; Event Map data). -->
-        <a class="since-line" id="sinceLine" href="/map/?range=24h" hidden></a>
 
       </div>
     </section>
@@ -2387,8 +2397,11 @@
           </div>
           <div class="orient-lead" id="orientLead">
             <a class="orient-btn big" id="orientResume" href="/floor/" hidden>[ RESUME WATCH FLOOR ]</a>
-            <button type="button" class="orient-btn big" id="orientBegin">[ BEGIN ORIENTATION ]</button>
-            <div class="rec" id="orientRec">THE LAST WATCH</div>
+            <!-- 2026-12-18: one way in. Orientation starts from the LAST WATCH LOG ENTRY box;
+                 this button only shows as REREAD ORIENTATION after it was read (start-here.js). -->
+            <button type="button" class="orient-btn big" id="orientBegin" hidden>[ BEGIN ORIENTATION ]</button>
+            <a class="orient-point" id="orientPoint" href="#lastEntry">ORIENTATION STARTS AT THE LAST WATCH LOG ENTRY ABOVE ^</a>
+            <div class="rec" id="orientRec" hidden>THE LAST WATCH</div>
             <div class="orient-reader" id="orientReader" aria-live="polite" hidden></div>
           </div>
           <div class="pass-sub">PERMITTED AREAS</div>
@@ -5882,8 +5895,8 @@
     })();
   </script>
 
-<script src="/assets/start-path.js?v=20261218a" defer></script>
-<script src="/assets/start-here.js?v=20261217e" defer></script>
+<script src="/assets/start-path.js?v=20261218b" defer></script>
+<script src="/assets/start-here.js?v=20261218a" defer></script>
 <script src="/assets/notice.js" defer></script>
 <script>
   // LAST 24 HOURS line under the doors (2026-12-18): counts the contacts the
@@ -5900,16 +5913,17 @@
       body: JSON.stringify({ p_from: from.toISOString(), p_to: to.toISOString() }) })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
-        var list = (d && d.contacts) || [];
-        if (!list.length) return;
-        var top = null, topLv = -1;
-        list.forEach(function (c) {
+        // Counted the way the Event Map counts: one per source + contact key.
+        var seen = {}, n = 0, top = null, topLv = -1;
+        ((d && d.contacts) || []).forEach(function (c) {
+          var key = c.src + "|" + (c.ck || c.id);
+          if (!seen[key]) { seen[key] = 1; n++; }
           var lv = LEVELS.indexOf(c.st);
           if (lv > topLv || (lv === topLv && top && c.at > top.at)) { top = c; topLv = lv; }
         });
-        box.innerHTML = "LAST 24 HOURS: THE MONITORS LOGGED <b>" + list.length + "</b> CONTACTS." +
-          (top && top.label ? "<br>HIGHEST: " + esc(top.label) + " // " + esc(top.st) : "") +
-          "<br>[ SEE THEM ON THE EVENT MAP &gt;&gt; ]";
+        if (!n) return;
+        box.innerHTML = (top && top.label ? "LAST 24 HOURS // HIGHEST: <b>" + esc(top.label) + "</b> // " + esc(top.st) + "<br>" : "") +
+          "THE MONITORS LOGGED " + n + " CONTACTS IN ALL. [ SEE THEM ON THE EVENT MAP &gt;&gt; ]";
         box.hidden = false;
       })
       .catch(function () {});

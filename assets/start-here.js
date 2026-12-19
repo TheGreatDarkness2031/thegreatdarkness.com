@@ -68,6 +68,9 @@
       if (first) first.textContent = "ORIENTATION: COMPLETE.";
       if (resume && begin) {
         resume.hidden = false;
+        begin.hidden = false;
+        if ($("orientPoint")) $("orientPoint").hidden = true;
+        if (rec) rec.hidden = false;
         begin.classList.remove("big");
         begin.textContent = "[ REREAD ORIENTATION ]";
         begin.style.margin = "8px 0 0";
@@ -186,13 +189,15 @@
     var begin = $("orientBegin");
     if (begin) {
       if (!path.length) { begin.hidden = true; }
-      begin.addEventListener("click", function () {
-        begin.hidden = true;
-        if ($("orientResume")) $("orientResume").hidden = true;
-        if ($("orientRec")) $("orientRec").hidden = true;
-        at = 0;
-        renderReader();
-      });
+      begin.addEventListener("click", openReader);
+    }
+    function openReader() {
+      if (begin) begin.hidden = true;
+      if ($("orientResume")) $("orientResume").hidden = true;
+      if ($("orientRec")) $("orientRec").hidden = true;
+      if ($("orientPoint")) $("orientPoint").hidden = true;
+      at = 0;
+      renderReader();
     }
     // The LAST WATCH LOG ENTRY box (2026-12-17) opens the reading path
     // right here instead of the log's filter screen; without scripts it
@@ -201,9 +206,18 @@
     if (lastBox && begin && path.length) {
       lastBox.addEventListener("click", function (e) {
         e.preventDefault();
-        if (!begin.hidden) begin.click();
+        var reader0 = $("orientReader");
+        if (reader0 && reader0.hidden) openReader();
         var reader = $("orientReader");
         if (reader) reader.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+    var point = $("orientPoint");
+    if (point && lastBox) {
+      point.addEventListener("click", function (e) {
+        e.preventDefault();
+        lastBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        lastBox.focus();
       });
     }
     var leave = $("passLeave");
