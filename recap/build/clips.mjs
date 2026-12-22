@@ -108,6 +108,15 @@ export function soundTrack(seconds, events) {
     else if (ev.kind === "clock") add(ev.at, 0.02, (t) => 0.12 * rnd() * Math.exp(-t * 400));
     else if (ev.kind === "open") click(ev.at, 0.16);
     else if (ev.kind === "tick") click(ev.at, 0.08);
+    // Sounds you'd know (2026-12-22, scroll test: "a sound you'd recognise at
+    // 0.0"): a badge printer's clunk (low thump + latch), an alarm's two short
+    // beeps (1 kHz), a heavier keyboard clack for the first key of a clip.
+    else if (ev.kind === "chunk") {
+      add(ev.at, 0.09, (u) => 0.32 * Math.sin(2 * Math.PI * 70 * u) * Math.exp(-u * 40) + 0.05 * rnd() * Math.exp(-u * 90));
+      add(ev.at + 0.05, 0.02, (u) => 0.18 * rnd() * Math.exp(-u * 500));
+    } else if (ev.kind === "beep") {
+      for (const o of [0, 0.2]) add(ev.at + o, 0.12, (u) => 0.16 * Math.sign(Math.sin(2 * Math.PI * 1000 * u)) * (u < 0.11 ? 1 : 0));
+    } else if (ev.kind === "clack") add(ev.at, 0.05, (t) => 0.4 * rnd() * Math.exp(-t * 150));
     // "ping" (the radar sweep passing a contact) makes no sound now.
   }
   // 50 ms in and out only, so neither end clicks. No fade from silence or
@@ -144,7 +153,7 @@ async function caption(page, top, sub, at, path) {
     const d = document.createElement("div");
     d.id = "oerClipCap";
     d.innerHTML =
-      '<div style="position:fixed;left:0;right:40px;top:' + at + 'px;z-index:2147483646;background:rgba(0,0,0,.82);border-left:5px solid ' + acc + ';' +
+      '<div style="position:fixed;left:0;right:40px;top:' + at + 'px;z-index:2147483646;background:rgba(0,0,0,.94);border-left:5px solid ' + acc + ';' +
       'padding:7px 8px 6px 10px;text-align:left;font-family:Courier New,monospace;pointer-events:none">' +
       '<div style="color:#fff;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.1">' + top + '</div>' +
       '<div style="color:' + acc + ';font-size:' + (path ? '13' : '11') + 'px;font-weight:bold;letter-spacing:' + (path ? '0' : '1px') + ';margin-top:5px">' + sub + '</div></div>';
@@ -267,6 +276,10 @@ export function focusTags(label, card) {
 // mon = the card's monitor name (map source label), label = its contact line,
 // rows = [[KEY, value], ...] from the card. Returns "" when nothing fits.
 const UP = (t) => String(t || "").replace(/\s+/g, " ").trim().toUpperCase();
+// The agency behind each monitor, for the daily Short's first line.
+// Only monitors with one agency behind them (as in assets/source-register.js).
+export const SOURCE_OF = { "SEVERE WX": "NWS", "TEMP DEV": "NWS", "EARTHQUAKE": "USGS", "VOLCANIC": "USGS", "SPACE WX": "NOAA SWPC", "POWER GRID": "EIA",
+  "WILDFIRE": "NIFC", "NETWORK": "IODA" };
 export function mapHeadline(mon, label, rows) {
   const row = {}; (rows || []).forEach((r) => { if (r && r.length >= 2) row[UP(r[0])] = UP(r[1]); });
   const m = UP(mon).split(":")[0].trim(), L = UP(label), parts = L.split("//").map((x) => x.trim()).filter(Boolean);
@@ -434,14 +447,15 @@ export const GAMES = [
   { id: "pong", cab: "06", name: "PONG", input: "updown" }
 ];
 // Real days in the watch log (checked on the live page 2026-12-07). Facts
-// only; the story is never explained.
+// only; the story is never explained. Hooks rewritten 2026-12-22 as one odd,
+// checkable fact from that day's entries (blind scroll test: labels get swiped).
 export const LOGS = [
-  { day: "2003-08-14", find: /loss of utility power/, hook: "14 AUG 2003.<br>THE GRID FAILS.", caption: "the 2003 northeast blackout, as one monitoring office logged it. where were you? #arg #unfiction #blackout #history #lostmedia" },
-  { day: "2000-01-01", find: /New Century/, hook: "01 JAN 2000.<br>MIDNIGHT. Y2K.", caption: "the y2k rollover on a monitoring office's watch floor. where were you at midnight? #arg #unfiction #y2k #history #lostmedia" },
-  { day: "2021-02-15", find: /rotating outages/, hook: "15 FEB 2021.<br>TEXAS FREEZES.", caption: "the texas freeze, as one monitoring office logged it. where were you? #arg #unfiction #texas #powergrid #history" },
-  { day: "2017-08-21", find: /eclipse/, hook: "21 AUG 2017.<br>THE ECLIPSE.", caption: "the 2017 eclipse, as the power grid saw it. logged by one monitoring office. where did you watch it? #arg #unfiction #eclipse #history" },
-  { day: "2011-03-11", find: /tsunami/, hook: "11 MAR 2011.<br>TSUNAMI BULLETIN.", caption: "the night of the japan earthquake, logged by one monitoring office. where were you? #arg #unfiction #tsunami #history" },
-  { day: "2024-04-08", find: /eclipse/, hook: "08 APR 2024.<br>THE ECLIPSE.", caption: "the 2024 eclipse crossing the power grid, logged by one monitoring office. where did you watch it? #arg #unfiction #eclipse #history" }
+  { day: "2003-08-14", find: /loss of utility power/, hook: "14 AUG 2003. 15:11.<br>THE LIGHTS GO OUT.", caption: "the 2003 northeast blackout, as one monitoring office logged it. where were you? #arg #unfiction #blackout #history #lostmedia" },
+  { day: "2000-01-01", find: /New Century/, hook: "ONE PROVIDER DIDN'T<br>ANSWER AT Y2K.", caption: "the y2k rollover on a monitoring office's watch floor. where were you at midnight? #arg #unfiction #y2k #history #lostmedia" },
+  { day: "2021-02-15", find: /rotating outages/, hook: "TEXAS GOES DARK.<br>NODE 4 HOLDS.", caption: "the texas freeze, as one monitoring office logged it. where were you? #arg #unfiction #texas #powergrid #history" },
+  { day: "2017-08-21", find: /eclipse/, hook: "THE SUN DIMMED.<br>THE GRID NOTICED.", caption: "the 2017 eclipse, as the power grid saw it. logged by one monitoring office. where did you watch it? #arg #unfiction #eclipse #history" },
+  { day: "2011-03-11", find: /tsunami/, hook: "02:30. A TSUNAMI<br>BULLETIN ARRIVES.", caption: "the night of the japan earthquake, logged by one monitoring office. where were you? #arg #unfiction #tsunami #history" },
+  { day: "2024-04-08", find: /eclipse/, hook: "THE ECLIPSE CROSSED<br>THE GRID. 13:40.", caption: "the 2024 eclipse crossing the power grid, logged by one monitoring office. where did you watch it? #arg #unfiction #eclipse #history" }
 ];
 // Resource pages.
 export const RESOURCES = [
@@ -491,7 +505,7 @@ const SEE = "SEE FOR YOURSELF.";
 // watching, "THIS SERVER HASN'T REBOOTED SINCE 1996." 40.7%.
 export const SAT_POOL = [
   D(form("form-hr95", "HR-95", "THERE IS A FORM<br>FOR BIRTHDAY CAKE.", "form hr-95, birthday cake allocation sign-up. every slice accounted for."), "LEAP DAY 2000.<br>WHOSE CAKE?", "/maintenance/?rec=1277"),
-  D(wiki("wiki-holidays", "holiday-staffing", "THE WATCH FLOOR<br>NEVER CLOSES.", "holidays and weather days, from the oer operations wiki."), "WHO WORKED<br>CHRISTMAS 1998?", "/watch/?year=1998&date=1998-12-25"),
+  D(wiki("wiki-holidays", "holiday-staffing", "CHRISTMAS DAY.<br>SOMEONE IS ON WATCH.", "holidays and weather days, from the oer operations wiki."), "WHO WORKED<br>CHRISTMAS 1998?", "/watch/?year=1998&date=1998-12-25"),
   D(drawing("drw-flr002", "FLR-002", "CRT MONITORS TO<br>AN LED WALL.", "the watch floor layout, every revision. crt monitors to an led wall."), "EVERY SEAT HAD A<br>NAME. ANY DAY.", "/schedule/?view=rotation"),
   D(form("form-hr97", "HR-97", "THE COFFEE BURNER<br>WAS REPLACED TWICE.", "form hr-97, coffee pot incident report. the burner was replaced twice."), "HOW MANY POTS A<br>DAY? IT'S LOGGED.", "/maintenance/?rec=27"),
   D(wiki("wiki-generator", "generator-test", "ONCE A MONTH.<br>NEVER AT TURNOVER.", "the monthly generator test, from the oer operations wiki."), "HOW DID THE FIRST<br>MONTHLY TEST GO?", "/maintenance/?rec=173"),
@@ -522,10 +536,10 @@ export const SAT_POOL = [
 
 export const SUN_POOL = [
   D(term("term-who", [["who", 4.4], ["date", 3.8]], "GUEST ACCESS.<br>WHO ELSE IS ON?", "NEXUS // GUEST ACCESS OPEN", "the nexus server still answers. guest access still works."), SEE, "/terminal/"),
-  D(board("board-1998", 1998, "OPERATIONS BEGIN", "DAY ONE ON THE<br>BULLETIN BOARD.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
+  D(board("board-1998", 1998, "OPERATIONS BEGIN", "THE FIRST NOTICES<br>ON THE WALL. 1998.", "notices from the oer break room wall, the year the watch floor opened."), "WHO WERE THE<br>FIRST EIGHTEEN?", "/hr/?view=wall&year=1998"),
   D(term("term-home", [["ls /home", 3.0], ["ls -l /home/cbrooks", 5.2]], "THE HOME FOLDERS.<br>GUEST ACCESS.", "NEXUS // /HOME", "home folders on the nexus server, as a guest sees them."), SEE, "/terminal/"),
   D(board("board-1999", 1999, "YEAR-END STAFFING", "NO LEAVE OVER<br>THE Y2K ROLLOVER.", "the 1999 bulletin board at oer. fire drills and the y2k rollover."), "WHAT HAPPENED AT<br>MIDNIGHT? LOGGED.", "/watch/?year=2000&date=2000-01-01"),
-  D(office("phone-tree", "phone&year=1998", "THE CALL-OUT TREE.<br>1998 AND 2026.", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }), "WHO CALLS YOU?<br>PICK ANY YEAR.", "/hr/?view=phone"),
+  D(office("phone-tree", "phone&year=1998", "WHO CALLS YOU<br>AT 3 AM?", "CALL-OUT TREE", "who calls whom when the watch needs everyone. 1998, then 2026.", { url: "/hr/?view=phone&year=2026", at: 5.0 }), "WHO CALLS YOU?<br>PICK ANY YEAR.", "/hr/?view=phone"),
   D(Object.assign(ticket("tkt-ttya01", "TT-2013-0098", "NO PORT. NO OWNER.<br>IT STILL ANSWERS.", "a 2013 trouble ticket from oer engineering. closed, referred."), { stop: "WORK LOG" }), SEE, "/support/?t=TT-2013-0098"),
   D(board("board-2001", 2001, "BADGE PHOTOGRAPHS", "BADGE PHOTOS.<br>FRIDAY 26 OCTOBER.", "the 2001 bulletin board at oer. new badges for everyone."), "EVERY FACE ON<br>STAFF IN 2001.", "/hr/?view=wall&year=2001"),
   D(board("board-2007", 2007, "DAYLIGHT SAVING TIME CHANGE", "THE CLOCKS CHANGE<br>EARLY THIS YEAR.", "the 2007 bulletin board at oer. daylight saving time moved."), "TWO PCS DIDN'T<br>GET THE MEMO.", "/support/?t=TT-2007-0028"),
@@ -563,8 +577,8 @@ export const TAPE_CUTS = [
     "EVERY HOUR SINCE.<br>IT'S ALL LOGGED.", "/watch/?year=1998&date=1998-07-01", "new staff orientation, oer watch floor, october 1998."),
   tape("tape-lastword", 474.6, 493.4, "\u201cREAD WHAT THE LAST<br>WATCH LEFT YOU.\u201d", "\u201cLeave the next one something better.\u201d", "R. KOWALSKI // WATCH LEAD",
     "THE LAST WATCH.<br>READ IT.", "/", "the last word on the oer orientation tape, 1998."),
-  tape("tape-line3", 313.3, 327.2, "LINE 3 ALSO RINGS<br>IN ENGINEERING.", "\u201cThey were very nice about it.\u201d", "J. TILLMAN // COMM",
-    "WHO CALLS WHOM?<br>1998.", "/hr/?view=phone&year=1998", "comm, from the oer orientation tape, 1998."),
+  Object.assign(tape("tape-line3", 313.3, 327.2, "LINE 3 ALSO RINGS<br>IN ENGINEERING.", "\u201cThey were very nice about it.\u201d", "J. TILLMAN // COMM",
+    "WHO CALLS WHOM?<br>1998.", "/hr/?view=phone&year=1998", "comm, from the oer orientation tape, 1998."), { ring: true }),
   tape("tape-log", 375.6, 385.0, "\u201cSOMEBODY WILL READ<br>YOUR ENTRY.\u201d", "\u201cWrite so they can.\u201d", "NARRATOR",
     "OVER 214,000<br>ENTRIES. READ ONE.", "/watch/", "the watch log, from the oer orientation tape, 1998."),
   tape("tape-dontknow", 179.2, 201.5, "NEVER FIRED FOR<br>\u201cI DON'T KNOW YET.\u201d", "\u201cSay so. Then find out.\u201d", "R. KOWALSKI // WATCH LEAD",
@@ -588,12 +602,16 @@ export const tapeFile = (n) => "TAPE-" + String(n + 1).padStart(2, "0") + ".mp4"
 const server = (id, n, cmds, hook, what, line, p, font) => Object.assign(
   D(term(id, cmds, hook, "FROM THE SERVER // " + String(n).padStart(2, "0"), what), line, p), font ? { font } : {});
 export const SERVER_SERIES = [
-  server("server-w", 1, [["w", 4.2]], "ONE USER NEVER<br>LOGGED OUT.", "guest access on the nexus server. one session is still open.", SEE, "/terminal/?guest=1"),
+  server("server-w", 1, [["w", 4.2]], "ONE USER NEVER<br>LOGGED OUT.", "guest access on the nexus server. one session is still open.", SEE, "/terminal/?guest=1", 8),
   server("server-ps", 2, [["ps aux", 7.0]], "THESE PROCESSES<br>STARTED IN 1996.", "the process list on the nexus server. still running.", SEE, "/terminal/?guest=1", 10),
   server("server-df", 3, [["df", 6.0]], "8 TB OF TAPE.<br>STILL MOUNTED.", "the disks on the nexus server. the tape vault is still mounted.", "WHAT'S IN THE<br>TAPE VAULT?", "/wiki/?a=tape-vault", 10),
   server("server-last", 4, [["last", 6.5]], "WHO LOGGED IN<br>LAST SUMMER?", "the login record on the nexus server.", SEE, "/terminal/?guest=1", 10),
   server("server-netstat", 5, [["netstat", 7.0]], "ONE LINE IS STILL<br>CONNECTED.", "the network connections on the nexus server.", SEE, "/terminal/?guest=1", 10)
 ];
+// The odd thing on each screen, marked in amber once it prints (2026-12-22,
+// scroll test: "put the hook inside the content, not on top of it").
+const SERVER_HI = { "server-w": "\\d+days", "server-ps": "\\b1996\\b", "server-df": "/vault", "server-last": "ttyA01", "server-netstat": "ESTABLISHED" };
+SERVER_SERIES.forEach((x) => { if (SERVER_HI[x.id]) x.hi = SERVER_HI[x.id]; });
 // THE BADGES (owner, 2026-12-22): one person through every badge they were
 // issued, Wednesdays. Everyone with 3+ badges, most badges first.
 export function badgePeople(HR) {
@@ -741,8 +759,12 @@ const SCENES = {
         const h = c ? mapHeadline(c.mon, c.label, c.rows) : "";
         if (h) {
           hook = h;
-          sub = (total ? "ONE OF " + total + " REAL EVENTS" : "REAL EVENTS") + " // " + y.text.replace(/ [0-9]{4}$/, "");
+          // The agency's name first (2026-12-22, weather fan: "put the real fact
+          // in plain words; keep OER words out of frame 1").
+          sub = (SOURCE_OF[c.mon] ? SOURCE_OF[c.mon] + " // " : "") + y.text.replace(/ [0-9]{4}$/, "") + (total ? " // ONE OF " + total : "");
         }
+        // The map below the strip, not under it.
+        await page.evaluate(() => { const w = document.getElementById("mapWrap") || document.getElementById("mapSvg"); if (w) window.scrollBy(0, w.getBoundingClientRect().top - 176); });
       }
       await caption(page, hook, sub);
       // The week: the whole map and its counts, nothing else (owner, 2026-12-02:
@@ -753,7 +775,8 @@ const SCENES = {
       }
       // The worst single contact on screen (ELEVATED+ first), else any single.
       const target = lead || await pickMapTarget(page);
-      await hold(1.6);
+      // The day clip zooms from frame 1 (2026-12-22: still frames get swiped).
+      if (wk) await hold(1.6);
       const where = () => page.evaluate(() => {
         const at = window.__clipAt, svg = document.getElementById("mapSvg");
         if (!at || !svg) return null;
@@ -768,6 +791,7 @@ const SCENES = {
         });
         await openMapCard(page);
         mark("open");
+        if (/ELEVATED|CRITICAL/.test(typeof target === "string" ? target : "")) mark("beep");
         await sleep(1500);  // the card reads that one Event Log entry
         // The card opens under the map: bring it up, keeping the zoomed dot in view.
         const need = await page.evaluate(() => {
@@ -1027,10 +1051,27 @@ const SCENES = {
         // Mid-action on frame 1 (2026-12-22): the first command is already
         // typed but its last key, which lands a moment in.
         const [c0, p0] = it.cmds[0];
-        if (c0.length > 1) await page.keyboard.type(c0.slice(0, -1));
+        // A one-key command is typed whole; then only Enter lands.
+        await page.keyboard.type(c0.length > 1 ? c0.slice(0, -1) : c0);
         await hold(0.15);
-        await type(c0.length > 1 ? c0.slice(-1) : c0, p0);
+        mark("clack");
+        await type(c0.length > 1 ? c0.slice(-1) : "", p0);
         for (const [cmd, pause] of it.cmds.slice(1)) await type(cmd, pause);
+        if (it.hi) {
+          await page.evaluate((re) => {
+            const scr = document.querySelector(".oer-term-screen"); if (!scr) return;
+            const rx = new RegExp(re, "g"), walk = document.createTreeWalker(scr, NodeFilter.SHOW_TEXT), nodes = [];
+            while (walk.nextNode()) if (new RegExp(re).test(walk.currentNode.nodeValue)) nodes.push(walk.currentNode);
+            for (const n of nodes) {
+              const span = document.createElement("span");
+              span.innerHTML = n.nodeValue.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])
+                .replace(rx, (m) => '<b style="background:#ffb000;color:#000;outline:2px solid #ffb000">' + m + "</b>");
+              n.parentNode.replaceChild(span, n);
+            }
+          }, it.hi);
+          mark("tick");
+          await hold(1.2);
+        }
         r = { hook: it.hook, sub: it.sub, caption: it.caption };
       } else throw new Error("pool item " + it.id + ": unknown kind " + it.kind);
       if (it.door) await showDoor(page, hold, mark, it.door);
@@ -1062,7 +1103,7 @@ const SCENES = {
           const im = document.getElementById("im"); im.src = src; await im.decode();
           document.getElementById("lab").textContent = lab; document.getElementById("txt").textContent = txt;
         }, [pic(b.id), b.issue.slice(0, 4), b.gen + " // " + b.reason.toUpperCase()]);
-        mark("tick");
+        mark("chunk");
         await hold(i === 0 ? 0.7 : i === badges.length - 1 ? each + 1.8 : each);
       }
       const name = (p.known || p.name).toLowerCase();
