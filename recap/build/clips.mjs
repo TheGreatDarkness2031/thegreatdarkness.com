@@ -398,6 +398,13 @@ function hrData() {
   new Function("window", src)(w);
   return w.HR;
 }
+// The personnel file's opening line: hired, then gone or still there.
+export function fileHook(p) {
+  const h = p.hire.slice(0, 4);
+  if (!p.sep) return "HIRED " + h + ".<br>STILL ON STAFF?";
+  const y = p.sep.slice(0, 4);
+  return y === h ? "HIRED AND GONE<br>IN " + h + ". WHY?" : "HIRED " + h + ".<br>GONE BY " + y + ". WHY?";
+}
 // File number n of the weekly series: a fixed shuffled order (no repeat
 // for 173 weeks), the same on every machine.
 export function pickFile(n, HR) {
@@ -537,6 +544,64 @@ export const SUN_POOL = [
   D(monitor("mon-gps", "gps", "IS GPS OK<br>RIGHT NOW?", "GPS / NAV", "the oer gps monitor. real data, live.", "#gps #space"), "THIS IS LIVE.<br>RIGHT NOW.", "/monitor/gps/"),
   D(monitor("mon-wildfire", "wildfire", "EVERY WILDFIRE.<br>LOGGED LIVE.", "WILDFIRE", "the oer wildfire monitor. real data, live.", "#wildfire #data"), "WHAT'S BURNING<br>RIGHT NOW?", "/monitor/wildfire/")
 ];
+
+// THE TAPE (owner, 2026-12-22: "do all of them, what do we have to lose"):
+// cuts from the 1998 new-staff orientation tape, one a week. The tape is
+// built privately (C:\TGD\films); films/tape_cuts.mjs makes each cut a
+// finished vertical clip (this hook box, the speaker's line under the
+// picture, this door for the last DOOR_SECONDS) and the release "tape-cuts"
+// holds them as TAPE-NN.mp4; the weekly job downloads the week's cut.
+// from / to = seconds in the tape, cut on its own pauses.
+const tape = (id, from, to, hook, quote, who, line, p, what) => ({ id, from, to, hook, sub: "OER // ORIENTATION TAPE // OCT 1998", quote, who,
+  door: { line, path: ADDR + p }, caption: what + " " + ADDR + p + " #arg #unfiction #analoghorror #vhs #trainingvideo" });
+export const TAPE_CUTS = [
+  tape("tape-welcome", 31.9, 46.0, "A TRAINING TAPE<br>FROM OCTOBER 1998.", "\u201cEvery hour since then, somebody has been in every seat.\u201d", "NARRATOR",
+    "EVERY HOUR SINCE.<br>IT'S ALL LOGGED.", "/watch/?year=1998&date=1998-07-01", "new staff orientation, oer watch floor, october 1998."),
+  tape("tape-lastword", 474.6, 493.4, "\u201cREAD WHAT THE LAST<br>WATCH LEFT YOU.\u201d", "\u201cLeave the next one something better.\u201d", "R. KOWALSKI // WATCH LEAD",
+    "THE LAST WATCH.<br>READ IT.", "/", "the last word on the oer orientation tape, 1998."),
+  tape("tape-line3", 313.3, 327.2, "LINE 3 ALSO RINGS<br>IN ENGINEERING.", "\u201cThey were very nice about it.\u201d", "J. TILLMAN // COMM",
+    "WHO CALLS WHOM?<br>1998.", "/hr/?view=phone&year=1998", "comm, from the oer orientation tape, 1998."),
+  tape("tape-log", 375.6, 385.0, "\u201cSOMEBODY WILL READ<br>YOUR ENTRY.\u201d", "\u201cWrite so they can.\u201d", "NARRATOR",
+    "OVER 214,000<br>ENTRIES. READ ONE.", "/watch/", "the watch log, from the oer orientation tape, 1998."),
+  tape("tape-dontknow", 179.2, 201.5, "NEVER FIRED FOR<br>\u201cI DON'T KNOW YET.\u201d", "\u201cSay so. Then find out.\u201d", "R. KOWALSKI // WATCH LEAD",
+    "FIND ANYONE.<br>READ THEIR FILE.", "/hr/?view=directory", "the lead, from the oer orientation tape, 1998."),
+  tape("tape-nights", 340.1, 363.3, "SAME JOB.<br>LIGHTS DOWN.", "\u201cWatch relieved.\u201d", "W. DUNMORE // NIGHT WATCH",
+    "WHO HAD THE NIGHT?<br>PICK ANY DATE.", "/schedule/?view=rotation", "night watch, from the oer orientation tape, 1998."),
+  tape("tape-unknown", 257.0, 278.2, "\u201cWE DO NOT KNOW.<br>SO WE WRITE THAT.\u201d", "\u201cPossible relationship, not confirmed.\u201d", "H. SALAZAR // CORRELATION",
+    "EVERY REAL EVENT.<br>LOGGED TODAY.", "/map/", "correlation, from the oer orientation tape, 1998."),
+  tape("tape-mute", 327.7, 338.9, "SEVEN JOINED.<br>THE EIGHTH ON MUTE.", "\u201cYou always call them back.\u201d", "J. TILLMAN // COMM",
+    "EIGHT NODES.<br>ONE LAYOUT.", "/maintenance/?view=register&doc=NODE-001", "the first bridge test, from the oer orientation tape, 1998.")
+];
+export const tapeFile = (n) => "TAPE-" + String(n + 1).padStart(2, "0") + ".mp4";
+
+// FROM THE SERVER (owner, 2026-12-22): a numbered series of guest sessions
+// on the NEXUS host, Mondays, the format that holds people (terminal clips
+// 29.8% stayed on YouTube, arcade 7.8%). Only what a guest login shows; hooks
+// say only what the screen shows (no idle counts or day counts that change
+// between recording and posting). Near the puzzle trail: SEE + the terminal.
+// Never finger, auth.log or /var/log listings (puzzle paths; tests check).
+// font: smaller text for the wide listings (ps, df, netstat, last).
+const server = (id, n, cmds, hook, what, line, p, font) => Object.assign(
+  D(term(id, cmds, hook, "FROM THE SERVER // " + String(n).padStart(2, "0"), what), line, p), font ? { font } : {});
+export const SERVER_SERIES = [
+  server("server-w", 1, [["w", 4.2]], "ONE USER NEVER<br>LOGGED OUT.", "guest access on the nexus server. one session is still open.", SEE, "/terminal/?guest=1"),
+  server("server-ps", 2, [["ps aux", 7.0]], "THESE PROCESSES<br>STARTED IN 1996.", "the process list on the nexus server. still running.", SEE, "/terminal/?guest=1", 10),
+  server("server-df", 3, [["df", 6.0]], "8 TB OF TAPE.<br>STILL MOUNTED.", "the disks on the nexus server. the tape vault is still mounted.", "WHAT'S IN THE<br>TAPE VAULT?", "/wiki/?a=tape-vault", 10),
+  server("server-last", 4, [["last", 6.5]], "WHO LOGGED IN<br>LAST SUMMER?", "the login record on the nexus server.", SEE, "/terminal/?guest=1", 10),
+  server("server-netstat", 5, [["netstat", 7.0]], "ONE LINE IS STILL<br>CONNECTED.", "the network connections on the nexus server.", SEE, "/terminal/?guest=1", 10)
+];
+// THE BADGES (owner, 2026-12-22): one person through every badge they were
+// issued, Wednesdays. Everyone with 3+ badges, most badges first.
+export function badgePeople(HR) {
+  const by = {};
+  for (const b of HR.badges) if (b.img) (by[b.emp] = by[b.emp] || []).push(b);
+  return HR.people.filter((p) => (by[p.id] || []).length >= 3)
+    .map((p) => ({ p, badges: by[p.id].sort((a, b) => (a.issue < b.issue ? -1 : 1)) }))
+    .sort((a, b) => b.badges.length - a.badges.length || (a.p.hire < b.p.hire ? -1 : a.p.hire > b.p.hire ? 1 : 0));
+}
+const NUM = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"];
+// The week's item of a series (n from 0), or null past its end.
+export const seriesPick = (list, n) => (n >= 0 && n < list.length ? list[n] : null);
 
 // Which pool item a weekly set (its Monday, ms) uses; past the end a
 // personnel file number (fileBase + week) and a warning.
@@ -817,7 +882,8 @@ const SCENES = {
       await page.goto(SITE + "/hr/?view=file&id=" + encodeURIComponent(p.id), { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => Array.from(document.images).some((i) => i.complete && i.naturalWidth > 100 && i.getBoundingClientRect().width > 100), null, { timeout: 45000 }).catch(() => {});
       await sleep(1500);
-      const hook = "ONE OF " + HR.people.length + "<br>EMPLOYEE FILES.";
+      // A question, not a label (owner, 2026-12-22: no clip had a single comment).
+      const hook = fileHook(p);
       const sub = "FILE " + p.id + " // HIRED " + p.hire.slice(0, 4);
       await caption(page, hook, sub);
       // Page positions of the photo, the NAME row and the badges heading.
@@ -951,7 +1017,7 @@ const SCENES = {
       else if (it.kind === "term") {
         await terminalReady(page, it.hook, it.sub);
         // The whole screen below the caption, so no answer scrolls under it.
-        await page.addStyleTag({ content: ".oer-term-screen{height:400px!important}" });
+        await page.addStyleTag({ content: ".oer-term-screen{height:400px!important" + (it.font ? ";font-size:" + it.font + "px!important;line-height:1.3!important" : "") + "}" });
         await page.evaluate(() => { const s = document.querySelector(".oer-term-screen"); if (s) window.scrollBy(0, s.getBoundingClientRect().top - 222); });
         const type = typist(page, hold, mark);
         await hold(0.1);
@@ -960,6 +1026,37 @@ const SCENES = {
       } else throw new Error("pool item " + it.id + ": unknown kind " + it.kind);
       if (it.door) await showDoor(page, hold, mark, it.door);
       return it.door ? Object.assign(r, { door: it.door }) : r;
+    }
+  },
+
+  // One person, every badge (owner, 2026-12-22): the badges in issue order,
+  // each with its year, then the door to the file.
+  badges: {
+    async run(page, { hold, mark, opts }) {
+      const HR = hrData(), all = badgePeople(HR);
+      const { p, badges } = all.find((x) => x.p.id === opts.arg) || all[((opts.n || 0) % all.length + all.length) % all.length];
+      const pic = (id) => "data:image/png;base64," + fs.readFileSync(path.join(RECAP, "..", "hr", "img", "b", id + ".png")).toString("base64");
+      const end = (p.sep || "2026-09-26").slice(0, 4), years = Number(end) - Number(p.hire.slice(0, 4));
+      const hook = (NUM[badges.length] || String(badges.length)) + " BADGES.<br>" + years + " YEARS.";
+      const sub = "OER // PERSONNEL // " + p.id;
+      await page.setContent('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#000;font-family:Courier New,monospace">' +
+        '<img id="im" style="position:absolute;left:80px;top:212px;width:200px;height:317px;object-fit:contain">' +
+        '<div id="lab" style="position:absolute;left:8px;right:8px;top:540px;text-align:center;color:#33ff33;font-size:19px;font-weight:bold;letter-spacing:1px"></div>' +
+        '<div id="txt" style="position:absolute;left:8px;right:8px;top:566px;text-align:center;color:#e8e8e8;font-size:13px"></div></body></html>');
+      await caption(page, hook, sub);
+      const each = Math.max(1.4, Math.min(2.2, 9.0 / badges.length));
+      for (let i = 0; i < badges.length; i++) {
+        const b = badges[i];
+        await page.evaluate(async ([src, lab, txt]) => {
+          const im = document.getElementById("im"); im.src = src; await im.decode();
+          document.getElementById("lab").textContent = lab; document.getElementById("txt").textContent = txt;
+        }, [pic(b.id), b.issue.slice(0, 4), b.gen + " // " + b.reason.toUpperCase()]);
+        mark("tick");
+        await hold(i === badges.length - 1 ? each + 1.6 : each);
+      }
+      const name = (p.known || p.name).toLowerCase();
+      return endDoor(page, hold, mark, "THE WHOLE FILE.<br>READ IT.", "/hr/?view=file&id=" + p.id, { hook, sub, id: p.id,
+        caption: name + ". " + p.title.toLowerCase() + ". every badge, " + p.hire.slice(0, 4) + " to " + end + ". #arg #unfiction #internetmystery #officelife" });
     }
   },
 
@@ -1284,6 +1381,15 @@ export function pinComment(caption) {
   return "LOGGED BY THE OER WATCH FLOOR. " + (m ? m[0] : "thegreatdarkness.com");
 }
 
+// A tape cut is made privately (films/tape_cuts.mjs) and downloaded by the
+// weekly job into TAPE_DIR (release tape-cuts); here it is only copied.
+const TAPE_DIR = process.env.TAPE_DIR || path.join(RECAP, "out", "tape");
+function tapeClip(opts, out) {
+  const c = TAPE_CUTS[opts.n], f = path.join(TAPE_DIR, tapeFile(opts.n));
+  if (!c || !fs.existsSync(f)) throw new Error("tape cut " + (opts.n + 1) + ": no " + f);
+  fs.copyFileSync(f, out);
+  return { hook: c.hook, sub: c.sub, caption: c.caption, door: c.door, seconds: Math.round((c.to - c.from + DOOR_SECONDS) * 10) / 10 };
+}
 // days: [{ date, scene, opts }] -> clips + POSTING.txt / .json in dir.
 async function week(browser, first, only, days, dir) {
   const WEEK_OUT = dir || WEEK_OUT_DEFAULT;
@@ -1299,7 +1405,7 @@ async function week(browser, first, only, days, dir) {
     const tag = scene.toUpperCase() + (opts && opts.tag ? "-" + opts.tag : opts && opts.n ? "-" + opts.n : "");
     const name = String(i + 1).padStart(2, "0") + "-" + DAYS[d.getUTCDay()] + "-" + MONTHS[d.getUTCMonth()] + String(d.getUTCDate()).padStart(2, "0") + "-" + tag + ".mp4";
     for (const f of fs.readdirSync(WEEK_OUT)) if (f.startsWith(String(i + 1).padStart(2, "0") + "-") && f !== name) fs.rmSync(path.join(WEEK_OUT, f));
-    const r = await record(browser, scene, opts, path.join(WEEK_OUT, name));
+    const r = scene === "tape" ? tapeClip(opts, path.join(WEEK_OUT, name)) : await record(browser, scene, opts, path.join(WEEK_OUT, name));
     const cap = /#/.test(r.caption) ? r.caption : r.caption + " " + TAGS;
     console.log(name + "  " + r.seconds + " s  // " + r.hook.replace(/<br>/g, " "));
     posts[String(i + 1)] = { name, post: DAYS[d.getUTCDay()] + " " + String(d.getUTCDate()).padStart(2, "0") + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(), hook: r.hook.replace(/<br>/g, " ") + " / " + r.sub, caption: cap, pin: pinComment(cap), seconds: r.seconds };
@@ -1342,8 +1448,18 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // Watch log days continue after the hand-scheduled set too (LOGS 0-3 ran
       // 10-21 Dec 2026; 2026-12-16): LOGS 4 in the week of 21 Dec, then one a week.
       const logNo = 4 + Math.max(0, Math.round((mon - Date.parse("2026-12-21T12:00:00Z")) / (7 * 86400000)));
+      // Fresh mix from the week of 28 Dec 2026 (owner, 2026-12-22: "I'm bored
+      // with it ... do all of them"): Mon FROM THE SERVER | Tue the 1998 tape |
+      // Wed one person's badges | Thu log day | Fri personnel file (question
+      // hook) | Sat / Sun pools. Was Mon week map | Tue arcade | Wed resource page.
+      // A series past its end falls back to the old slot.
+      const k = poolWeek(mon) - 1;   // 0 = week of 28 Dec 2026
+      const srv = seriesPick(SERVER_SERIES, k), tp = seriesPick(TAPE_CUTS, k);
+      const fresh = mon >= Date.parse("2026-12-28T12:00:00Z");
       const plan = [
-        ["map", { week: prev[6], zoom: true }], ["game", { n: weekNo }], ["page", { n: weekNo }],
+        fresh && srv ? ["pool", { item: srv, tag: srv.id.toUpperCase() }] : ["map", { week: prev[6], zoom: true }],
+        fresh && tp && fs.existsSync(path.join(TAPE_DIR, tapeFile(k))) ? ["tape", { n: k, tag: tp.id.toUpperCase() }] : ["game", { n: weekNo }],
+        fresh ? ["badges", { n: k }] : ["page", { n: weekNo }],
         ["log", { n: logNo }], ["file", { n: fileNo }],
         poolPick(SAT_POOL, mon, 100), poolPick(SUN_POOL, mon, 140)
       ];
@@ -1358,7 +1474,7 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       fs.mkdirSync(dir, { recursive: true });
       for (const a of args.slice(2)) {
         const [which, n] = a.split(":");
-        const item = (which === "sat" ? SAT_POOL : SUN_POOL)[Number(n)];
+        const item = (which === "sat" ? SAT_POOL : which === "srv" ? SERVER_SERIES : SUN_POOL)[Number(n)];
         if (!item) { console.log("no item " + a); continue; }
         const r = await record(browser, "pool", { item }, path.join(dir, String(a).replace(":", "-") + "-" + item.id + ".mp4"));
         console.log(a + " " + item.id + ": " + r.seconds + " s  // " + r.hook.replace(/<br>/g, " "));

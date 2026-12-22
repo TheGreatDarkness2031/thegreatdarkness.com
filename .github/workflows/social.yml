@@ -109,6 +109,16 @@ jobs:
         working-directory: recap
         run: npx playwright install --with-deps chromium
 
+      # The 1998 orientation tape cuts (owner, 2026-12-22): made privately
+      # (films/tape_cuts.mjs), kept in the release tape-cuts as TAPE-NN.mp4.
+      # Without them Tuesday falls back to an arcade clip.
+      - name: Get the tape cuts
+        if: env.SKIP != '1'
+        run: |
+          mkdir -p recap/out/tape
+          gh release download tape-cuts --dir recap/out/tape --pattern "TAPE-*.mp4" || echo "::warning::no tape cuts (release tape-cuts)"
+          ls recap/out/tape || true
+
       - name: Record the clips
         if: env.SKIP != '1'
         env:
