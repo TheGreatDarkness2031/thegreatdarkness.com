@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/console.css">
+<script src="/assets/console.js"></script>
+<script src="/assets/nav.js"></script>
+
+<meta charset="UTF-8">
+<!-- OER-META -->
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="OER Personnel Office training library: the annual safety, computer security and operations security refresher tapes, one set each January since 1997.">
+<meta property="og:site_name" content="The Great Darkness">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OER // Personnel Office // Training Library">
+<meta property="og:description" content="OER Personnel Office training library: the annual safety, computer security and operations security refresher tapes, one set each January since 1997.">
+<meta property="og:url" content="https://thegreatdarkness.com/hr/training/">
+<link rel="canonical" href="https://thegreatdarkness.com/hr/training/">
+<meta property="og:image" content="https://thegreatdarkness.com/assets/img/share-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="THE GREAT DARKNESS // 01 JULY 2031 // Operational Event Register">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="OER // Event Reporting Console" href="https://thegreatdarkness.com/feed.xml">
+<!-- /OER-META -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OER // Personnel Office // Training Library</title>
+<style>
+:root { --body-gray: #c4c4c4; --muted: #8a8a8a; --green: #7fd18b; --safety: #e8b400; --cyber: #29b36a; --opsec: #e0604f; }
+* { box-sizing: border-box; }
+html, body { min-height: 100%; margin: 0; background: #101010; color: var(--body-gray); font-family: "Courier New", Courier, monospace; }
+body { padding: 10px 12px 12px; }
+.office { width: 95%; max-width: 1000px; margin: 0 auto; }
+.door { text-align: center; margin: 0 0 8px; }
+.door-plate {
+  display: inline-block; padding: 7px 30px 6px; background: linear-gradient(#2c2c2c, #151515);
+  border: 2px solid #8a8a8a; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 4px #3a3a3a, 4px 4px 0 #000;
+}
+.door-room { color: #9a9a9a; font-size: 0.66rem; letter-spacing: 4px; }
+.door-name { color: #ececec; font-size: 1.2rem; font-weight: bold; letter-spacing: 6px; margin: 3px 0 2px; }
+.door-hours { color: #8a8a8a; font-size: 0.62rem; letter-spacing: 2px; }
+.office-nav { text-align: center; font-size: 0.74rem; letter-spacing: 1px; line-height: 1.9; margin: 0 0 8px; }
+.office-nav a { color: var(--green); text-decoration: none; white-space: nowrap; margin: 0 2px; padding: 1px 2px; }
+.office-nav a:hover { text-decoration: underline; }
+.office-nav a.on { color: #000; background: var(--green); }
+.desk { padding: 4px; background: #050505; border: 2px solid #888888; }
+.pane { padding: 12px 18px 18px; min-height: 420px; border: 1px inset #888888; }
+.pane h2 { color: #ececec; font-size: 0.86rem; letter-spacing: 3px; margin: 18px 0 8px; font-weight: bold; }
+.pane h2::before { content: "=== "; }
+.pane h2::after { content: " ==="; }
+.memo { font-size: 0.78rem; line-height: 1.6; border: 1px dashed #555; padding: 8px 12px; margin: 0 0 6px; }
+.memo b { color: #ececec; }
+.player { display: none; margin: 10px 0 4px; }
+.player.on { display: block; }
+.player .frame { position: relative; width: 100%; padding-top: 56.25%; background: #000; border: 2px solid #777; }
+.player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.player .cap { font-size: 0.74rem; letter-spacing: 1px; margin: 6px 0 0; color: #ececec; }
+.player .cap a { color: var(--green); }
+.year { display: grid; grid-template-columns: 64px 1fr; gap: 0 12px; padding: 10px 0; border-top: 1px solid #333; }
+.year:first-of-type { border-top: 0; }
+.yr { color: #ececec; font-size: 1.05rem; font-weight: bold; letter-spacing: 2px; padding-top: 6px; }
+.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tape { display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; color: #1a1a1a;
+  background: #e9e4d4; border: 0; border-left: 10px solid #888; padding: 6px 9px 7px; box-shadow: 3px 3px 0 #000; }
+.tape:hover, .tape:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.tape.SAFETY { border-left-color: var(--safety); }
+.tape.CYBER { border-left-color: var(--cyber); }
+.tape.OPSEC { border-left-color: var(--opsec); }
+.tape .prog { font-size: 0.6rem; letter-spacing: 1px; color: #4a4a4a; }
+.tape .ttl { font-size: 0.8rem; font-weight: bold; margin: 2px 0 3px; line-height: 1.25; }
+.tape .who { font-size: 0.64rem; color: #333; }
+.tape .len { float: right; font-size: 0.64rem; color: #333; }
+.tape.none { cursor: default; background: #2a2a2a; color: #aaa; box-shadow: none; border-left-color: #444; }
+.tape.none .prog, .tape.none .who { color: #999; }
+.empty { font-size: 0.8rem; color: var(--muted); }
+@media (max-width: 700px) {
+  .year { grid-template-columns: 1fr; }
+  .yr { padding: 0 0 6px; }
+  .shelf { grid-template-columns: 1fr; }
+}
+</style>
+<style>:where(h1.oer-h1){margin:0;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit}</style>
+</head>
+
+<body>
+<div class="office">
+  <div class="door">
+    <div class="door-plate">
+      <div class="door-room">ROOM 112 // PERSONNEL OFFICE</div>
+      <h1 class="door-name oer-h1">TRAINING LIBRARY</h1>
+      <div class="door-hours">ANNUAL REFRESHERS // ISSUED EACH JANUARY</div>
+    </div>
+  </div>
+  <nav class="office-nav">
+    <a href="/hr/">[ PERSONNEL OFFICE ]</a>
+    <a href="/hr/?view=handbook">[ HANDBOOK ]</a>
+    <a href="/hr/?view=forms">[ FORMS ]</a>
+    <a href="/hr/training/" class="on">[ TRAINING ]</a>
+  </nav>
+  <div class="desk"><div class="pane">
+    <div class="memo">
+      <b>ANNUAL TRAINING.</b> Every member of staff views the three annual refreshers each January:
+      SAFETY, COMPUTER SECURITY and OPERATIONS SECURITY. Sign the roster at the end of each program.
+      Tapes are kept on the watch binder shelf. Rewind before returning.
+    </div>
+    <div class="player" id="player">
+      <div class="frame" id="frame"></div>
+      <p class="cap" id="cap"></p>
+    </div>
+    <h2>LIBRARY</h2>
+    <div id="library"><p class="empty">RETRIEVING...</p></div>
+  </div></div>
+</div>
+
+<script src="/hr/training/tapes.js"></script>
+<script>
+(function () {
+  var TAPES = window.TAPES || [];
+  var ORDER = ["SAFETY", "CYBER", "OPSEC"];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var years = {};
+  TAPES.forEach(function (t, i) { (years[t.year] = years[t.year] || {})[t.series] = i; });
+  var list = Object.keys(years).sort(function (a, b) { return b - a; });
+  var lib = document.getElementById("library");
+  if (!list.length) { lib.innerHTML = '<p class="empty">NO TAPES ON THE SHELF.</p>'; return; }
+  lib.innerHTML = list.map(function (y) {
+    return '<div class="year"><div class="yr">' + y + '</div><div class="shelf">' + ORDER.map(function (s) {
+      var i = years[y][s];
+      if (i == null) return '<div class="tape none ' + s + '"><div class="prog">' + s + '</div><div class="ttl">OUT ON LOAN</div></div>';
+      var t = TAPES[i];
+      var who = t.presenters.map(function (p) { return p[0]; }).join(", ");
+      return '<button class="tape ' + s + '" type="button" data-i="' + i + '" aria-label="Play ' + esc(t.year + " " + t.program + ": " + t.title) + '">' +
+        '<div class="prog">' + esc(t.program) + '</div><span class="len">' + esc(t.length) + '</span>' +
+        '<div class="ttl">' + esc(t.title) + '</div><div class="who">' + esc(who || "NARRATED") + '</div></button>';
+    }).join("") + '</div></div>';
+  }).join("");
+  function play(i) {
+    var t = TAPES[i];
+    document.getElementById("frame").innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(t.yt) +
+      '?autoplay=1&rel=0" title="' + esc(t.year + " " + t.title) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    document.getElementById("cap").innerHTML = esc(t.house + " // " + t.program + " // " + t.title + " // JANUARY " + t.year) +
+      ' &nbsp;<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(t.yt) + '" target="_blank" rel="noopener">[ YOUTUBE ]</a>';
+    var p = document.getElementById("player");
+    p.className = "player on";
+    p.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  lib.addEventListener("click", function (e) {
+    var b = e.target.closest("button.tape");
+    if (b) play(+b.getAttribute("data-i"));
+  });
+})();
+</script>
+<script src="/assets/notice.js" defer></script>
+</body>
+</html>

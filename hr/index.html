@@ -287,6 +287,7 @@ tr[data-id] img[data-full] { cursor: pointer; }
     <a href="?view=forms" data-view="forms">[ FORMS ]</a>
     <a href="?view=handbook" data-view="handbook">[ HANDBOOK ]</a>
     <a href="?view=contractors" data-view="contractors">[ CONTRACTORS ]</a>
+    <a href="/hr/training/">[ TRAINING ]</a>
   </nav>
   <div class="desk"><div class="pane" id="pane" data-xref data-xref-ignore="table.dir, .org, .tree"></div></div>
 </div>
@@ -389,7 +390,7 @@ tr[data-id] img[data-full] { cursor: pointer; }
 
   document.getElementById("tabs").addEventListener("click", function (e) {
     var a = e.target.closest("a");
-    if (!a) return;
+    if (!a || !a.hasAttribute("data-view")) return;   // [ TRAINING ] is its own page
     e.preventDefault();
     go(a.getAttribute("href"));
   });
