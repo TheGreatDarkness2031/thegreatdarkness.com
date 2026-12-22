@@ -5,6 +5,20 @@
      console frame's bottom bar instead, so they never start to scroll.
    Load with <script src="/assets/notice.js" defer></script>. */
 (function () {
+  // Outreach link count (2026-12-22): an address with ?r=e<row> came from one
+  // of the webmaster's emails. Count it once (a number per code, nothing about
+  // the visitor; /privacy/ section 2), then take the code out of the address.
+  try {
+    var q = new URLSearchParams(location.search), rc = q.get("r");
+    if (rc && /^e[0-9]{1,4}$/.test(rc)) {
+      fetch("https://lshgovxyhbaznshylzhq.supabase.co/rest/v1/rpc/ref_hit", { method: "POST", keepalive: true,
+        headers: { apikey: "sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-", Authorization: "Bearer sb_publishable_gy85z3j_jLrWu1xPluTOrg_n8AJ_fb-", "Content-Type": "application/json" },
+        body: JSON.stringify({ p_code: rc }) }).catch(function () {});
+      q.delete("r");
+      var rest = q.toString();
+      history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+    }
+  } catch (e) {}
   var FULL = "INDEPENDENT CREATIVE PROJECT. NOT AN OFFICIAL ALERT OR EMERGENCY SERVICE. " +
     "DO NOT USE FOR SAFETY DECISIONS. FOR OFFICIAL ALERTS, CONTACT YOUR LOCAL AUTHORITIES " +
     "OR THE NATIONAL WEATHER SERVICE.";
