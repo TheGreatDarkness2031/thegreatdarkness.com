@@ -25,7 +25,11 @@ export function shortText(txt) {
   const t = String(txt || "").replace(/\r/g, "");
   const title = ((t.split("TITLE\n")[1] || "").split("\n")[0] || "").trim();
   const caption = (t.split("CAPTION\n")[1] || "").trim();
-  return { title, caption };
+  // STRONG (2026-12-22): "yes // reason" or "no"; a file without it (built
+  // before 2026-12-22) counts as strong.
+  const sm = /(?:^|\n)STRONG\n([^\n]*)/.exec(t);
+  const strong = sm ? /^yes\b/i.test(sm[1].trim()) : true;
+  return { title, caption, strong, why: sm ? sm[1].trim() : "" };
 }
 
 export function dayBody(meta, privacy) {
@@ -85,7 +89,9 @@ async function main() {
   const smp4 = path.join(OUT, base + "-SHORT.mp4"), stxt = path.join(OUT, base + "-SHORT.txt");
   if (!data.youtubeShort && fs.existsSync(smp4) && fs.existsSync(stxt)) {
     const st = shortText(fs.readFileSync(stxt, "utf8"));
-    if (st.title) {
+    // Strong days only (owner, 2026-12-22); YT_SHORT_EVERY_DAY=yes uploads anyway.
+    if (st.title && !st.strong && process.env.YT_SHORT_EVERY_DAY !== "yes") console.log("short not uploaded: ordinary day (" + (st.why || "no") + "); YouTube gets strong days only");
+    else if (st.title) {
       const at = shortPublishAt(day, new Date(), Math.random());
       const v = await upload(token, smp4, shortBody(st, privacy, at));
       data.youtubeShort = v.id;

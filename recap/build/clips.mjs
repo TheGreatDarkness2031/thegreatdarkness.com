@@ -1,7 +1,8 @@
 // SHORT CLIPS (owner, 2026-12-01: silent TikTok clips, "build them so I can
 // see them"; 2026-12-02: "build what you think will work, and then name the
 // files so I know which ones need posted on what days"): 9:16 recordings of
-// the live site with the radar's own sounds. No voice, no music.
+// the live site with a computer-room sound (owner 2026-12-22: no radar
+// ping; fan, hum, drive chatter, clicks and keys). No voice, no music.
 //
 //   node recap/build/clips.mjs <scene[:n]> ...      one clip per argument
 //   node recap/build/clips.mjs --week [YYYY-MM-DD]  the 8-day set, first day
@@ -64,30 +65,50 @@ function facilityDay(t) {
 }
 
 // ---------------------------------------------------------------- sound
-// One mono WAV: the site's radar tone for the whole clip, plus the events.
+// One mono WAV: a computer-room bed for the whole clip, plus the events.
+// Owner 2026-12-22: "drop the radar ping ... go with computer background
+// noise". Before that every clip carried the radar page's 440 Hz tone and
+// its ping (900 -> 300 Hz) on every open, tick and sweep contact.
 export function soundTrack(seconds, events) {
   const n = Math.ceil(seconds * RATE);
   const a = new Float32Array(n);
   let seed = 7;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
-  // The site's radar sound (radar/index.html): a steady 440 Hz sine at the
-  // default volume (slider 35 x 0.08) ...
-  for (let i = 0; i < n; i++) a[i] = 0.028 * Math.sin(2 * Math.PI * 440 * i / RATE);
+  // Fan: white noise through two one-pole low-passes (a soft hiss, no edge),
+  // with a slow swell so it doesn't sound like a test tone.
+  let l1 = 0, l2 = 0;
+  for (let i = 0; i < n; i++) {
+    l1 += 0.06 * (rnd() - l1); l2 += 0.06 * (l1 - l2);
+    const swell = 1 + 0.12 * Math.sin(2 * Math.PI * 0.23 * i / RATE);
+    a[i] = 0.2 * l2 * swell;
+  }
+  // Power-supply hum: 120 Hz and a little 240 Hz, well under the fan.
+  for (let i = 0; i < n; i++) a[i] += 0.004 * Math.sin(2 * Math.PI * 120 * i / RATE) + 0.0015 * Math.sin(2 * Math.PI * 240 * i / RATE);
   const add = (at, len, f) => {
     const s = Math.floor(at * RATE), e = Math.min(n, s + Math.floor(len * RATE));
     for (let i = Math.max(0, s); i < e; i++) a[i] += f((i - s) / RATE);
   };
-  // ... and playRadarPing(): sine 900 -> 300 Hz and gain 0.18 -> 0.001, both
-  // exponential over 0.18 s.
-  const K = Math.log(300 / 900), D = 0.18;
-  const ping = (t) => 0.18 * Math.pow(0.001 / 0.18, t / D) *
-    Math.sin(2 * Math.PI * 900 * D / K * (Math.exp(K * t / D) - 1));
+  // Hard drive: a short burst of seek clicks every 2-6 s (seeded: the same
+  // every run).
+  let dseed = 23;
+  const drnd = () => (dseed = (dseed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let t = 1.1 + drnd() * 2; t < seconds - 0.3; t += 2 + drnd() * 4) {
+    const clicks = 3 + Math.floor(drnd() * 5);
+    for (let k = 0; k < clicks; k++) add(t + k * (0.018 + drnd() * 0.03), 0.012, (u) => 0.05 * rnd() * Math.exp(-u * 700));
+  }
+  // A mouse click: press and release 70 ms apart.
+  const click = (at, g) => {
+    add(at, 0.015, (u) => g * rnd() * Math.exp(-u * 600));
+    add(at + 0.07, 0.012, (u) => 0.6 * g * rnd() * Math.exp(-u * 700));
+  };
   for (const ev of events) {
     if (ev.at < 0 || ev.at > seconds) continue;
     if (ev.kind === "key") add(ev.at, 0.03, (t) => 0.22 * rnd() * Math.exp(-t * 260));
     else if (ev.kind === "enter") add(ev.at, 0.06, (t) => 0.3 * rnd() * Math.exp(-t * 120));
     else if (ev.kind === "clock") add(ev.at, 0.02, (t) => 0.12 * rnd() * Math.exp(-t * 400));
-    else add(ev.at, D, ping);
+    else if (ev.kind === "open") click(ev.at, 0.16);
+    else if (ev.kind === "tick") click(ev.at, 0.08);
+    // "ping" (the radar sweep passing a contact) makes no sound now.
   }
   // 50 ms in and out only, so neither end clicks. No fade from silence or
   // black since 2026-12-02 (the first second is the hook), no fade out since
@@ -718,7 +739,7 @@ const SCENES = {
       const card = target ? await page.evaluate(() => { const d = document.getElementById("detail"); return d ? d.innerText : ""; }) : "";
       const tags = focusTags(typeof target === "string" ? target : "", card);
       if (wk) return endDoor(page, hold, mark, "SEE THE WHOLE WEEK.", "/map/", { hook, sub, caption: "the worst of a week's real events, one monitoring office, " + (wk.text + " to " + y.text).toLowerCase() + ". #arg #unfiction #map #earthquake #weather" });
-      return { hook, sub, caption: "every real event one monitoring office logged across the US on " + y.text.toLowerCase() + ". quakes, storms, the power grid. " + tags };
+      return { hook, sub, lead: typeof target === "string" ? target : "", card, caption: "every real event one monitoring office logged across the US on " + y.text.toLowerCase() + ". quakes, storms, the power grid. " + tags };
     }
   },
 
@@ -1165,6 +1186,30 @@ async function record(browser, scene, opts, mp4) {
   return Object.assign({ scene, mp4, seconds: Math.round(seconds * 10) / 10, frames: n }, info);
 }
 
+// STRONG DAYS ONLY on YouTube (owner, 2026-12-22: "switch the daily short to
+// strong days only"; YouTube stopped testing the every-morning Short in the
+// feed from 20 Dec: 139 views, then 14, then ~0). The Short is still built
+// every day for the site and the Bluesky / Mastodon daily report; youtube_day.mjs
+// uploads it only when the contact it leads with is strong:
+//   a CRITICAL contact | an M5.0+ earthquake | a large-hub airport closed.
+// Returns the reason, or "" on an ordinary day. lead = the map dot's label
+// ("EARTHQUAKE: 1 contact, ELEVATED"), hook = the clip's headline, card = the
+// opened card's text.
+export const STRONG_HUBS = "ATL DFW DEN ORD LAX JFK LAS MCO MIA CLT SEA PHX EWR SFO IAH BOS FLL MSP LGA DTW PHL SLC BWI DCA SAN IAD TPA BNA AUS MDW HNL DAL PDX STL".split(" ");
+export function strongDay(lead, hook, card) {
+  const L = UP(lead), H = UP(String(hook || "").replace(/<br>/g, " ")), C = UP(card);
+  if (/\bCRITICAL\b/.test(L) || /\/\/ CRITICAL\b/.test(C)) return "CRITICAL CONTACT";
+  if (/^EARTHQUAKE/.test(L)) {
+    const m = /\bM\s?(\d+(?:\.\d+)?) EARTHQUAKE/.exec(H);
+    if (m && Number(m[1]) >= 5) return "M" + m[1] + " EARTHQUAKE";
+  }
+  if (/^TRANSPORT/.test(L) && /AIRPORT CLOSED/.test(H + " " + C)) {
+    const code = /AIRPORT CLOSED\s*\/\/\s*([A-Z]{3})\b/.exec(C);
+    if (code && STRONG_HUBS.indexOf(code[1]) >= 0) return "AIRPORT CLOSED " + code[1];
+  }
+  return "";
+}
+
 // Third line (2026-12-16): the clip names where to go (owner: "do everything else you suggested").
 export const DAILY_SIGNOFF = "LOGGED.\nNEXT REPORT 04:00\nthegreatdarkness.com/map/";
 // The DAILY SHORT's post text: the same title shape as the best clip so far
@@ -1175,7 +1220,10 @@ export function dailyShortText(r, day) {
   const count = /^ONE OF ([\d,]+) REAL EVENTS/.exec(r.sub || "");
   const tail = count ? " // ONE OF " + count[1] + " REAL EVENTS, " + text + " #Shorts" : " // OER EVENT MAP, " + text + " #Shorts";
   const title = (r.hook.replace(/<br>/g, " ").trim() + tail).slice(0, 100);
-  return ["TITLE", title, "", "CAPTION", r.caption, ""].join("\r\n");
+  // STRONG first: shortText() reads the title line after TITLE and
+  // everything after CAPTION, so this section must come before both.
+  const strong = strongDay(r.lead, r.hook, r.card);
+  return ["STRONG", strong ? "yes // " + strong : "no", "", "TITLE", title, "", "CAPTION", r.caption, ""].join("\r\n");
 }
 
 // ---------------------------------------------------------------- the week set
