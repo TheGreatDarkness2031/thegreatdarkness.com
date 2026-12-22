@@ -1688,9 +1688,17 @@
       rows.push(["root", 58 * 100 + (shell.pid % 97), "?", sessionStart, "0:00", "in.telnetd: gdk-001"]);
       rows.push([me, shell.pid, "pts/0", sessionStart, "0:00", "-sh"]);
       rows.push([me, shell.pid + 1, "pts/0", Date.now(), "0:00", "ps aux"]);
-      print("USER       PID TTY      START   TIME COMMAND", "hdr");
+      // Full ps aux columns (2026-12-22): %CPU %MEM VSZ RSS STAT, sizes of a
+      // 1996 Linux 2.0 box with 32 MB (fixed per command).
+      var SIZE = { "init": [760, 288, "S"], "[kflushd]": [0, 0, "SW"], "[kswapd]": [0, 0, "SW"], "/usr/sbin/syslogd": [828, 352, "S"], "/usr/sbin/klogd": [784, 316, "S"],
+        "/usr/sbin/crond": [812, 340, "S"], "/usr/sbin/inetd": [792, 320, "S"], "/usr/sbin/lpd": [836, 344, "S"], "nexus-collect -d": [2412, 1180, "S"],
+        "/sbin/getty 38400 tty1": [740, 300, "S"], "/sbin/getty 38400 tty2": [740, 300, "S"], "-sh": [1012, 508, "S"], "ps aux": [884, 416, "R"] };
+      print("USER       PID %CPU %MEM   VSZ  RSS TTY      STAT START   TIME COMMAND", "hdr");
       rows.forEach(function(r) {
-        print(r[0].padEnd(8, " ") + String(r[1]).padStart(6, " ") + " " + r[2].padEnd(8, " ") + " " + psStart(r[3]).padStart(5, " ") + " " + r[4].padStart(6, " ") + " " + r[5]);
+        var z = SIZE[r[5]] || [904, 432, "S"], cpu = r[0] === "oer" && r[1] === 71 ? "0.4" : "0.0";
+        print(r[0].padEnd(8, " ") + String(r[1]).padStart(6, " ") + cpu.padStart(5, " ") + (z[1] / 327.68).toFixed(1).padStart(5, " ") +
+          String(z[0]).padStart(6, " ") + String(z[1]).padStart(5, " ") + " " + r[2].padEnd(8, " ") + " " + z[2].padEnd(4, " ") + " " +
+          psStart(r[3]).padStart(5, " ") + " " + r[4].padStart(6, " ") + " " + r[5]);
       });
     }
 
@@ -2372,8 +2380,21 @@
 
     function sessions() {
       var list = [{ user: "mvoss", tty: "ttyA01", since: A01_SINCE, idle: Date.now() - A01_SINCE }];
-      if (user) list.push({ user: user, tty: "public", since: sessionStart, idle: 0 });
+      if (user) list.push({ user: user, tty: "pts/0", from: "gdk-001", since: sessionStart, idle: 0 });
       return list;
+    }
+    // w's LOGIN@ (today HH:MM, this week Mon12, else 26Sep26) and IDLE (87days, 3:12m, 41.00s).
+    function wLogin(t, now) {
+      var d = new Date(t), M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], D = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      if (now - t < 86400000 && d.getUTCDate() === new Date(now).getUTCDate()) return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+      if (now - t < 7 * 86400000) return D[d.getUTCDay()] + pad2(d.getUTCHours());
+      return pad2(d.getUTCDate()) + M[d.getUTCMonth()] + String(d.getUTCFullYear()).slice(2);
+    }
+    function wIdle(ms) {
+      var s = Math.floor(ms / 1000);
+      if (s >= 86400) return Math.floor(s / 86400) + "days";
+      if (s >= 3600) return Math.floor(s / 3600) + ":" + pad2(Math.floor(s / 60) % 60) + "m";
+      return s + ".00s";
     }
 
     function col(text, width) {
@@ -2382,19 +2403,23 @@
       return text;
     }
 
+    // who / w laid out like Linux (2026-12-22, after an old admin's review:
+    // no UTC label, real w header and columns). The host clock is UTC.
     function cmdWho() {
       sessions().forEach(function(x) {
-        print(col(x.user, 9) + col(x.tty, 9) + utcStamp(x.since));
+        print(col(x.user, 9) + col(x.tty, 13) + utcStamp(x.since).replace(" UTC", "") + (x.from ? " (" + x.from + ")" : ""));
       });
     }
 
     function cmdW() {
       var up = Math.floor((Date.now() - Date.UTC(1996, 3, 16)) / 86400000);
       var list = sessions();
-      print(new Date().toISOString().slice(11, 19) + "Z  up " + up + " days,  " + list.length + " users");
-      print("USER     TTY      LOGIN@            IDLE", "hdr");
+      var now = Date.now();
+      print(" " + new Date(now).toISOString().slice(11, 19) + " " + upText(now) + ",  " + list.length + " users,  load average: " + hostLoad());
+      print("USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT", "hdr");
       list.forEach(function(x) {
-        print(col(x.user, 9) + col(x.tty, 9) + col(utcStamp(x.since).replace(" UTC", "Z"), 18) + (x.idle ? idleText(x.idle) : "-"));
+        print(col(x.user, 9) + col(x.tty, 9) + col(x.from || "-", 17) + col(wLogin(x.since, now), 9) + col(x.idle ? wIdle(x.idle) : "0.00s", 7) +
+          col(x.from ? "0.02s" : "0.00s", 7) + col("0.00s", 5) + (x.from ? "w" : "-sh"));
       });
     }
 

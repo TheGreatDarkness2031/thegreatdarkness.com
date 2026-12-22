@@ -133,19 +133,23 @@ export function soundTrack(seconds, events) {
 // path (door mode, 2026-12-12): sub is a site address, shown exactly as typed
 // (lower case: the site's paths are case-sensitive), no letter spacing, broken
 // before its "?" when long (doorPieces), and no fixed address line under it.
+// The hook strip (2026-12-22, after a blind scroll test: "the same green box
+// on every clip reads as one ad and covers the content"): a slim band with an
+// accent bar instead of the glowing box, no address in it (the address is the
+// door's job at the end). accent: the series colour (green by default).
+let CAP_ACCENT = "#33ff33";
 async function caption(page, top, sub, at, path) {
-  await page.evaluate(([top, sub, at, path]) => {
+  await page.evaluate(([top, sub, at, path, acc]) => {
     const old = document.getElementById("oerClipCap"); if (old) old.remove();
     const d = document.createElement("div");
     d.id = "oerClipCap";
     d.innerHTML =
-      '<div style="position:fixed;left:8px;right:44px;top:' + at + 'px;z-index:2147483646;background:rgba(0,0,0,.9);border:2px solid #33ff33;' +
-      'padding:10px 8px 8px;text-align:center;font-family:Courier New,monospace;pointer-events:none;box-shadow:0 0 18px rgba(51,255,51,.35)">' +
-      '<div style="color:#fff;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.12;text-shadow:0 0 6px rgba(255,255,255,.35)">' + top + '</div>' +
-      '<div style="color:#33ff33;font-size:12px;font-weight:bold;letter-spacing:' + (path ? '0' : '1px') + ';margin-top:7px">' + sub + '</div>' +
-      (path ? '' : '<div style="color:#9f9;font-size:11px;letter-spacing:2px;margin-top:4px">THEGREATDARKNESS.COM</div>') + '</div>';
+      '<div style="position:fixed;left:0;right:40px;top:' + at + 'px;z-index:2147483646;background:rgba(0,0,0,.82);border-left:5px solid ' + acc + ';' +
+      'padding:7px 8px 6px 10px;text-align:left;font-family:Courier New,monospace;pointer-events:none">' +
+      '<div style="color:#fff;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.1">' + top + '</div>' +
+      '<div style="color:' + acc + ';font-size:' + (path ? '13' : '11') + 'px;font-weight:bold;letter-spacing:' + (path ? '0' : '1px') + ';margin-top:5px">' + sub + '</div></div>';
     document.body.appendChild(d);
-  }, [top, sub, at || 84, !!path]);
+  }, [top, sub, at || 84, !!path, CAP_ACCENT]);
 }
 
 // THE DOOR (owner, 2026-12-12: clips get views but nobody clicks through):
@@ -1020,8 +1024,13 @@ const SCENES = {
         await page.addStyleTag({ content: ".oer-term-screen{height:400px!important" + (it.font ? ";font-size:" + it.font + "px!important;line-height:1.3!important" : "") + "}" });
         await page.evaluate(() => { const s = document.querySelector(".oer-term-screen"); if (s) window.scrollBy(0, s.getBoundingClientRect().top - 222); });
         const type = typist(page, hold, mark);
-        await hold(0.1);
-        for (const [cmd, pause] of it.cmds) await type(cmd, pause);
+        // Mid-action on frame 1 (2026-12-22): the first command is already
+        // typed but its last key, which lands a moment in.
+        const [c0, p0] = it.cmds[0];
+        if (c0.length > 1) await page.keyboard.type(c0.slice(0, -1));
+        await hold(0.15);
+        await type(c0.length > 1 ? c0.slice(-1) : c0, p0);
+        for (const [cmd, pause] of it.cmds.slice(1)) await type(cmd, pause);
         r = { hook: it.hook, sub: it.sub, caption: it.caption };
       } else throw new Error("pool item " + it.id + ": unknown kind " + it.kind);
       if (it.door) await showDoor(page, hold, mark, it.door);
@@ -1044,7 +1053,9 @@ const SCENES = {
         '<div id="lab" style="position:absolute;left:8px;right:8px;top:540px;text-align:center;color:#33ff33;font-size:19px;font-weight:bold;letter-spacing:1px"></div>' +
         '<div id="txt" style="position:absolute;left:8px;right:8px;top:566px;text-align:center;color:#e8e8e8;font-size:13px"></div></body></html>');
       await caption(page, hook, sub);
-      const each = Math.max(1.4, Math.min(2.2, 9.0 / badges.length));
+      // Fast cuts (2026-12-22: still frames get swiped): the first badge
+      // changes at 0.7 s, then one a second, the last held.
+      const each = 1.05;
       for (let i = 0; i < badges.length; i++) {
         const b = badges[i];
         await page.evaluate(async ([src, lab, txt]) => {
@@ -1052,7 +1063,7 @@ const SCENES = {
           document.getElementById("lab").textContent = lab; document.getElementById("txt").textContent = txt;
         }, [pic(b.id), b.issue.slice(0, 4), b.gen + " // " + b.reason.toUpperCase()]);
         mark("tick");
-        await hold(i === badges.length - 1 ? each + 1.6 : each);
+        await hold(i === 0 ? 0.7 : i === badges.length - 1 ? each + 1.8 : each);
       }
       const name = (p.known || p.name).toLowerCase();
       return endDoor(page, hold, mark, "THE WHOLE FILE.<br>READ IT.", "/hr/?view=file&id=" + p.id, { hook, sub, id: p.id,
@@ -1238,7 +1249,16 @@ function stepPage(ms) {
   return { angle, contacts };
 }
 
+// Each kind of clip has its own accent colour, so a feed of them stops looking
+// like one ad (2026-12-22): terminal green, map/alert red, records amber,
+// people white, pages blue.
+const ACCENTS = { map: "#ff4d4d", radar: "#ff4d4d", log: "#ffb000", file: "#f2f2f2", badges: "#f2f2f2", personnel: "#f2f2f2", game: "#5ad1ff", page: "#5ad1ff" };
+export function accentFor(scene, opts) {
+  if (scene === "pool" && opts && opts.item) return opts.item.kind === "term" ? "#33ff33" : opts.item.kind === "doc" ? "#ffb000" : "#5ad1ff";
+  return ACCENTS[scene] || "#33ff33";
+}
 async function record(browser, scene, opts, mp4) {
+  CAP_ACCENT = accentFor(scene, opts);
   const tmp = path.join(path.dirname(mp4), ".tmp-" + path.basename(mp4, ".mp4"));
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
