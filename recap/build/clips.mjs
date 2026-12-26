@@ -602,10 +602,10 @@ export const tapeFile = (n) => "TAPE-" + String(n + 1).padStart(2, "0") + ".mp4"
 const server = (id, n, cmds, hook, what, line, p, font) => Object.assign(
   D(term(id, cmds, hook, "FROM THE SERVER // " + String(n).padStart(2, "0"), what), line, p), font ? { font } : {});
 export const SERVER_SERIES = [
-  server("server-w", 1, [["w", 4.2]], "ONE USER NEVER<br>LOGGED OUT.", "guest access on the nexus server. one session is still open.", SEE, "/terminal/?guest=1", 8),
-  server("server-ps", 2, [["ps aux", 7.0]], "THESE PROCESSES<br>STARTED IN 1996.", "the process list on the nexus server. still running.", SEE, "/terminal/?guest=1", 10),
-  server("server-df", 3, [["df", 6.0]], "8 TB OF TAPE.<br>STILL MOUNTED.", "the disks on the nexus server. the tape vault is still mounted.", "WHAT'S IN THE<br>TAPE VAULT?", "/wiki/?a=tape-vault", 10),
-  server("server-last", 4, [["last", 6.5]], "WHO LOGGED IN<br>LAST SUMMER?", "the login record on the nexus server.", SEE, "/terminal/?guest=1", 10),
+  server("server-ps", 1, [["ps aux", 7.0]], "THESE PROCESSES<br>STARTED IN 1996.", "the process list on the nexus server. still running.", SEE, "/terminal/?guest=1", 10),
+  server("server-df", 2, [["df", 6.0]], "8 TB OF TAPE.<br>STILL MOUNTED.", "the disks on the nexus server. the tape vault is still mounted.", "WHAT'S IN THE<br>TAPE VAULT?", "/wiki/?a=tape-vault", 10),
+  server("server-last", 3, [["last", 6.5]], "WHO LOGGED IN<br>LAST SUMMER?", "the login record on the nexus server.", SEE, "/terminal/?guest=1", 10),
+  server("server-w", 4, [["w", 4.2]], "ONE USER NEVER<br>LOGGED OUT.", "guest access on the nexus server. one session is still open.", SEE, "/terminal/?guest=1", 8),
   server("server-netstat", 5, [["netstat", 7.0]], "ONE LINE IS STILL<br>CONNECTED.", "the network connections on the nexus server.", SEE, "/terminal/?guest=1", 10)
 ];
 // The odd thing on each screen, marked in amber once it prints (2026-12-22,
@@ -742,10 +742,10 @@ const SCENES = {
       await page.waitForSelector("#blips .blip", { timeout: 45000 });
       await sleep(2500);
       const total = await page.evaluate(() => {
-        const m = /(\d[\d,]*)\s+CONTACTS/.exec(document.body.innerText);
+        const m = /(\d[\d,]*)\s+(?:NEW\s+)?CONTACTS/.exec(document.body.innerText);
         return m ? m[1] : "";
       });
-      let hook = opts.zoom && wk ? "THE WORST OF " + (total ? total + " " : "") + "<br>REAL EVENTS. ONE WEEK." :
+      let hook = opts.zoom && wk ? (total ? total + " " : "") + "REAL EVENTS.<br>THIS WAS THE WORST." :
         (total ? total + " REAL EVENTS." : "REAL EVENTS.") + (wk ? " ONE WEEK." : " ONE DAY.");
       let sub = (wk ? "EVENT MAP // " + wk.text.replace(/ [0-9]{4}$/, "") + " - " + y.text : "OER // EVENT MAP // " + y.text);
       await page.evaluate(() => { const w = document.getElementById("mapWrap") || document.getElementById("mapSvg"); if (w) w.scrollIntoView({ block: "center" }); window.scrollBy(0, 20); });
@@ -1515,12 +1515,15 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       // hook) | Sat / Sun pools. Was Mon week map | Tue arcade | Wed resource page.
       // A series past its end falls back to the old slot.
       const k = poolWeek(mon) - 1;   // 0 = week of 28 Dec 2026
-      const srv = seriesPick(SERVER_SERIES, k), tp = seriesPick(TAPE_CUTS, k);
+      // The hand set 27 Dec - 5 Jan (2026-12-26) used server clips and tapes 1-3
+      // and badges 0-1; the job starts again on 6 Jan (social.yml FIRST_SET_END),
+      // so each series goes on one item further, never a repeat.
+      const n1 = k + 1, srv = seriesPick(SERVER_SERIES, n1), tp = seriesPick(TAPE_CUTS, n1);
       const fresh = mon >= Date.parse("2026-12-28T12:00:00Z");
       const plan = [
         fresh && srv ? ["pool", { item: srv, tag: srv.id.toUpperCase() }] : ["map", { week: prev[6], zoom: true }],
-        fresh && tp && fs.existsSync(path.join(TAPE_DIR, tapeFile(k))) ? ["tape", { n: k, tag: tp.id.toUpperCase() }] : ["game", { n: weekNo }],
-        fresh ? ["badges", { n: k }] : ["page", { n: weekNo }],
+        fresh && tp && fs.existsSync(path.join(TAPE_DIR, tapeFile(n1))) ? ["tape", { n: n1, tag: tp.id.toUpperCase() }] : ["game", { n: weekNo }],
+        fresh ? ["badges", { n: n1 }] : ["page", { n: weekNo }],
         ["log", { n: logNo }], ["file", { n: fileNo }],
         poolPick(SAT_POOL, mon, 100), poolPick(SUN_POOL, mon, 140)
       ];
@@ -1557,13 +1560,24 @@ if (import.meta.url === "file://" + process.argv[1].replace(/\\/g, "/") || proce
       const first = Date.parse(args[1] + "T12:00:00Z");
       if (!first) throw new Error("--list needs a first day");
       const days = args.slice(3).map((a, i) => {
-        const [scene, n] = a.split(":");
+        const [scene, n] = a.split(":"), date = new Date(first + i * 86400000);
+        // sat:N, sun:N, srv:N, tape:N (from 0) and mapweek:LASTDAY too (2026-12-26).
+        const list = { sat: SAT_POOL, sun: SUN_POOL, srv: SERVER_SERIES, tape: TAPE_CUTS }[scene];
+        if (list) {
+          const item = list[Number(n)];
+          if (!item) throw new Error("no item " + a);
+          const tag = item.id.toUpperCase();
+          return scene === "tape" ? { date, scene, opts: { n: Number(n), tag } } : { date, scene: "pool", opts: { item, tag } };
+        }
+        if (scene === "mapweek") return { date, scene: "map", opts: { week: n, zoom: true, tag: "WEEK" } };
         if (!SCENES[scene]) throw new Error("unknown scene " + scene);
         const opts = n ? (/^\d+$/.test(n) ? { n: Number(n) } : { arg: n }) : {};
         opts.tag = n ? String(n).toUpperCase() : "";
-        return { date: new Date(first + i * 86400000), scene, opts };
+        return { date, scene, opts };
       });
-      await week(browser, new Date(first), null, days, path.resolve(args[2]));
+      // CLIP_ONLY=1,3: only those numbers of the list (two lanes at once, own folders).
+      const only = process.env.CLIP_ONLY ? process.env.CLIP_ONLY.split(",").map(Number) : null;
+      await week(browser, new Date(first), only, days, path.resolve(args[2]));
     } else if (args[0] === "--set") {
       // --set FIRST LAST [OUTDIR]: the weekly plan for each day FIRST..LAST.
       const a = new Date(args[1] + "T12:00:00Z"), b = new Date(args[2] + "T12:00:00Z");

@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
-      FIRST_SET_END: "2026-12-23"
+      FIRST_SET_END: "2027-01-05"   # hand set 27 Dec - 5 Jan (2026-12-26)
     steps:
       - uses: actions/checkout@v5
 
